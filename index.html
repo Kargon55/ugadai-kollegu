@@ -86,6 +86,8 @@
     .round-card { border:1px solid var(--line); border-radius:20px; background:#ffffff08; padding:18px; }
     .round-card-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:12px; }
     .round-card-top strong { color:var(--lime); font-size:14px; text-transform:uppercase; letter-spacing:.1em; }
+    .round-controls { display:flex; align-items:center; gap:6px; }
+    .move-btn { width:36px; height:36px; border:1px solid var(--line); border-radius:9px; padding:0; font-size:20px; }
     .image-pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
     .slot-title { color:var(--muted); font-size:13px; font-weight:750; margin-bottom:8px; }
     .image-pick { width:100%; height:180px; padding:0; display:grid; place-items:center; border:1px dashed #8e7956; border-radius:12px; overflow:hidden; color:var(--text); background:#11100f; }
@@ -127,9 +129,9 @@
 
   <main id="setup" class="screen" aria-label="Подготовка презентации">
     <div class="section-head"><div><div class="eyebrow">Подготовка</div><h2>Фрагмент и ответ</h2><p class="muted">Для каждого раунда загрузите два отдельных изображения: фрагмент для вопроса и фотографию для ответа. Они могут быть из разных снимков.</p></div><button class="btn small" id="backHome" type="button">← На главную</button></div>
-    <div class="setup-tools"><span class="muted" id="setupCount">Раундов пока нет</span><div class="actions"><button class="btn small" id="removeDemoBtn" type="button">Удалить демо</button><button class="btn small" id="addRoundBtn" type="button">＋ Добавить раунд</button><button class="btn small" id="exportBtn" type="button">↓ Сохранить HTML</button><button class="btn primary small" id="startFromSetup" type="button">Начать показ →</button></div></div>
+    <div class="setup-tools"><span class="muted" id="setupCount">Раундов пока нет</span><div class="actions"><button class="btn small" id="removeDemoBtn" type="button">Удалить демо</button><button class="btn small" id="addRoundBtn" type="button">＋ Добавить раунд</button><button class="btn small" id="shuffleBtn" type="button">Перемешать</button><button class="btn small" id="exportBtn" type="button">↓ Сохранить HTML</button><button class="btn primary small" id="startFromSetup" type="button">Начать показ →</button></div></div>
     <div id="roundList" class="round-list"></div>
-    <p class="hint">Ответы команды отправляют в вашу отдельную форму. Здесь настраивается только показ изображений. Изменения сохраняются в файл кнопкой «Сохранить HTML».</p>
+    <p class="hint">Меняйте порядок кнопками ↑ и ↓ в карточках или перемешайте все вопросы. Ответы команды отправляют в вашу отдельную форму. Изменения сохраняются в файл кнопкой «Сохранить HTML».</p>
   </main>
 
   <main id="game" class="screen" aria-label="Викторина" tabindex="-1">
@@ -170,6 +172,7 @@
     $('roundCount').textContent = `Раундов: ${rounds.length}`;
     $('setupCount').textContent = pending ? 'Загружаем изображение…' : `Раундов: ${rounds.length}`;
     $('removeDemoBtn').hidden = !rounds.some(item => item.demo);
+    $('shuffleBtn').disabled = rounds.length < 2;
     $('startBtn').disabled = $('startFromSetup').disabled = $('exportBtn').disabled = pending > 0;
   }
   function imageSlot(item, index, field, title) {
@@ -210,8 +213,17 @@
       const card = document.createElement('article'); card.className = 'round-card';
       const top = document.createElement('div'); top.className = 'round-card-top';
       const number = document.createElement('strong'); number.textContent = `Раунд ${index + 1}`;
+      const controls = document.createElement('div'); controls.className = 'round-controls';
+      for (const direction of [-1, 1]) {
+        const move = document.createElement('button'); move.type = 'button'; move.className = 'text-btn move-btn'; move.dataset.move = direction;
+        move.textContent = direction < 0 ? '↑' : '↓';
+        move.title = direction < 0 ? 'Переместить вверх' : 'Переместить вниз';
+        move.setAttribute('aria-label', `${move.title}: раунд ${index + 1}`);
+        move.disabled = index + direction < 0 || index + direction >= rounds.length;
+        move.addEventListener('click', () => moveRound(item, direction)); controls.append(move);
+      }
       const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'text-btn'; remove.textContent = 'Удалить'; remove.setAttribute('aria-label', `Удалить раунд ${index + 1}`);
-      remove.addEventListener('click', () => { rounds.splice(index, 1); renderRounds(); }); top.append(number, remove);
+      remove.addEventListener('click', () => { rounds.splice(index, 1); renderRounds(); }); controls.append(remove); top.append(number, controls);
       const pair = document.createElement('div'); pair.className = 'image-pair';
       pair.append(imageSlot(item, index, 'questionImage', 'Фрагмент — вопрос'), imageSlot(item, index, 'answerImage', 'Полное фото — ответ'));
       const label = document.createElement('label'); label.className = 'name-label'; label.textContent = 'Имя на экране ответа';
@@ -219,6 +231,28 @@
       input.setAttribute('aria-label', `Имя, раунд ${index + 1}`); input.addEventListener('input', () => { item.name = input.value; });
       label.append(input); card.append(top, pair, label); list.append(card);
     });
+  }
+  function moveRound(item, direction) {
+    const from = rounds.indexOf(item), to = from + direction;
+    if (from < 0 || to < 0 || to >= rounds.length) return;
+    [rounds[from], rounds[to]] = [rounds[to], rounds[from]];
+    renderRounds();
+    const card = $('roundList').children[to];
+    const sameDirection = card.querySelector(`[data-move="${direction}"]`);
+    const focusTarget = sameDirection.disabled ? card.querySelector(`[data-move="${-direction}"]`) : sameDirection;
+    focusTarget.focus({ preventScroll: true }); card.scrollIntoView({ block: 'nearest' });
+  }
+  function shuffleRounds() {
+    if (rounds.length < 2) return;
+    const previous = rounds.slice();
+    for (let index = rounds.length - 1; index > 0; index--) {
+      const swapWith = Math.floor(Math.random() * (index + 1));
+      [rounds[index], rounds[swapWith]] = [rounds[swapWith], rounds[index]];
+    }
+    if (rounds.every((item, index) => item === previous[index])) {
+      [rounds[0], rounds[1]] = [rounds[1], rounds[0]];
+    }
+    renderRounds();
   }
   async function readImage(file) {
     if (!file.type.startsWith('image/')) throw new Error('Нужен файл изображения');
@@ -282,6 +316,7 @@
   $('setupBtn').addEventListener('click', () => show('setup')); $('editBtn').addEventListener('click', () => show('setup')); $('backHome').addEventListener('click', () => show('home'));
   $('addRoundBtn').addEventListener('click', () => { rounds.push({ name: '', questionImage: '', answerImage: '', demo: false }); renderRounds(); $('roundList').lastElementChild.scrollIntoView({ block: 'center' }); });
   $('removeDemoBtn').addEventListener('click', () => { rounds = rounds.filter(item => !item.demo); renderRounds(); });
+  $('shuffleBtn').addEventListener('click', shuffleRounds);
   $('exportBtn').addEventListener('click', exportHtml); $('actionBtn').addEventListener('click', advance); $('prevBtn').addEventListener('click', previous); $('exitGame').addEventListener('click', () => show('home'));
   $('fullscreenBtn').addEventListener('click', async () => {
     try { if (document.fullscreenElement) await document.exitFullscreen?.(); else await document.documentElement.requestFullscreen?.(); } catch (error) { console.info('Полный экран недоступен', error); }
