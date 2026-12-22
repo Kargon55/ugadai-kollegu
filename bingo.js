@@ -18,14 +18,30 @@ window.runBingo = function runBingo({ root, songs, duration, progress, save, exi
         <button type="button" class="btn" data-finish>Завершить игру</button></header>
       <div class="bingo-board" aria-label="Выберите номер песни"></div>
       <footer><span data-count></span><button type="button" class="btn" data-check>Сыгранные песни</button></footer>
-      <button type="button" class="bingo-number" title="" hidden></button>
+      <dialog class="bingo-player" aria-label="Воспроизведение фрагмента">
+        <div class="bingo-dial">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="48"/>
+            <circle cx="50" cy="50" r="48" pathLength="1" stroke-dasharray="1" data-ring/>
+          </svg>
+          <button type="button" class="bingo-number"></button>
+          <span role="timer" data-time></span>
+        </div>
+        <div class="bingo-controls">
+          <button class="btn" type="button" data-back>← Назад</button>
+          <button class="btn primary" type="button" data-replay>▶ Проиграть ещё раз</button>
+        </div>
+      </dialog>
       <dialog><h2>Сыгранные песни</h2><ol></ol>
         <button type="button" class="btn primary" data-close>Вернуться на поле</button></dialog>
     </section>`;
   const find = selector => root.querySelector(selector);
   const board = find('.bingo-board');
   const number = find('.bingo-number');
-  const dialog = find('dialog');
+  const player = find('.bingo-player');
+  const ring = find('[data-ring]');
+  const time = find('[data-time]');
+  const dialog = find('dialog:not(.bingo-player)');
   const check = find('[data-check]');
   let selected, audio, timer;
 
@@ -51,7 +67,7 @@ window.runBingo = function runBingo({ root, songs, duration, progress, save, exi
 
   function back() {
     stop();
-    number.hidden = true;
+    player.close();
     board.children[selected - 1]?.focus({ preventScroll: true });
   }
 
@@ -61,11 +77,17 @@ window.runBingo = function runBingo({ root, songs, duration, progress, save, exi
     const song = byId.get(order[n - 1]);
     number.textContent = n;
     number.setAttribute('aria-label', `Повторить номер ${n}. Escape — на поле`);
-    number.hidden = false;
-    number.focus({ preventScroll: true });
+    if (!player.open) player.showModal();
+    find('[data-replay]').focus({ preventScroll: true });
     const track = audio = new Audio();
     const start = Number(song.start) || 0;
     const end = start + Number(duration);
+    function displayTime(remaining, total) {
+      const seconds = Math.ceil(remaining);
+      time.textContent = [Math.floor(seconds / 60), seconds % 60].map(v => String(v).padStart(2, '0')).join(':');
+      ring.style.strokeDashoffset = 1 - remaining / total;
+    }
+    displayTime(duration, duration);
     function failed() {
       if (track !== audio) return;
       back();
@@ -76,9 +98,11 @@ window.runBingo = function runBingo({ root, songs, duration, progress, save, exi
     track.onwaiting = () => clearTimeout(timer);
     function checkEnd() {
       if (track !== audio) return;
-      const remaining = end - track.currentTime;
-      if (remaining <= 0) back();
-      else timer = setTimeout(checkEnd, Math.max(25, remaining * 1000));
+      const until = Math.min(end, track.duration);
+      const remaining = until - Math.max(start, track.currentTime);
+      if (remaining <= 0) return back();
+      displayTime(remaining, until - start);
+      timer = setTimeout(checkEnd, Math.min(100, remaining * 1000));
     }
     track.onplaying = () => {
       if (track !== audio) return;
@@ -107,14 +131,12 @@ window.runBingo = function runBingo({ root, songs, duration, progress, save, exi
   }
   update();
   number.onclick = () => play(selected);
-  function onKey(event) {
-    if (number.hidden) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      back();
-    } else if (event.key === 'Tab') event.preventDefault();
-  }
-  document.addEventListener('keydown', onKey);
+  find('[data-replay]').onclick = number.onclick;
+  find('[data-back]').onclick = back;
+  player.oncancel = event => {
+    event.preventDefault();
+    back();
+  };
   check.onclick = () => {
     if (!confirm('Отключите демонстрацию экрана, чтобы команды не увидели ответы. Показать список?')) return;
     const list = find('ol');
@@ -132,7 +154,6 @@ window.runBingo = function runBingo({ root, songs, duration, progress, save, exi
 
   function leave(callback) {
     stop();
-    document.removeEventListener('keydown', onKey);
     root.replaceChildren();
     callback();
   }

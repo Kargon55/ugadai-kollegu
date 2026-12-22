@@ -160,11 +160,12 @@ function countdown(left) {
     const seconds = Math.max(0,Math.ceil((end-Date.now())/1000));
     if (!seconds) {
       clearInterval(timer);
+      $('content').innerHTML = '<h1 role="status">Время вышло</h1>';
       if (game.left > 0) beep();
     }
     if (seconds !== game.left || !$('clock').textContent) {
       game.left = seconds;
-      text('clock',seconds ? [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':') : 'Время вышло');
+      text('clock',[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':'));
       $('clock').classList.toggle('urgent',seconds<=5);
       persist();
     }
