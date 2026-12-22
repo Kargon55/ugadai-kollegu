@@ -25,11 +25,18 @@
 .bingo-play .bingo-board button:disabled { background:#191817; border-color:#302d2a; color:#756f66; }
 .bingo-play .bingo-board button:enabled:hover { background:#f7a707; color:#11100f; }
 .bingo-play .bingo-board button:focus-visible { outline:3px solid white; outline-offset:1px; }
-.bingo-play .bingo-number {
-  position:fixed; inset:0; z-index:9999; width:100%; height:100%; border:0; padding:0;
-  color:#f7a707; background:#11100f; font:700 min(73vw,86dvh)/1 Arial,sans-serif;
+dialog.bingo-player[open] {
+  width:100%; max-width:none; height:100dvh; max-height:none; margin:0; border:0; border-radius:0;
+  background:#11100f; display:grid; justify-items:center; align-content:center; gap:5dvh; padding:8px;
 }
-.bingo-play .bingo-number[hidden] { display:none; }
+.bingo-dial { position:relative; width:min(86vw,72dvh); aspect-ratio:1; display:grid; place-items:center; }
+.bingo-dial svg { position:absolute; width:100%; height:100%; transform:rotate(-90deg); pointer-events:none; }
+.bingo-dial circle { fill:none; stroke:#38332b; stroke-width:2.2; }
+.bingo-dial [data-ring] { stroke:var(--accent); stroke-linecap:round; transition:stroke-dashoffset .1s linear; }
+.bingo-number { padding:0 0 .23em; color:var(--accent); font:700 min(48vw,40dvh)/1 Arial,sans-serif; }
+.bingo-dial [data-time] { position:absolute; bottom:12%; font:700 min(8vw,6.5dvh)/1 Arial,sans-serif; font-variant-numeric:tabular-nums; }
+.bingo-controls { display:flex; align-items:center; justify-content:center; gap:12px; }
+.bingo-controls .btn { font-size:clamp(16px,2.4dvh,26px); padding:14px 22px; }
 .bingo-play dialog {
   width:min(90vw,540px); padding:22px; border-radius:20px; color:white;
   border:1px solid #736044; background:#211e1a; font:700 18px Arial,sans-serif;
