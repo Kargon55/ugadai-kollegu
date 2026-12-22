@@ -108,3 +108,28 @@ test('MP3 upload, partial delivery and bingo limits', async t => {
   assert.equal((await put({ ...data, songs })).status, 200);
   assert.deepEqual((await quiz()).songs, songs);
 });
+
+test('results are separate from quiz data and survive completion until the round restarts', async t => {
+  const { base, get, quiz } = await start(t);
+  const read = async () => (await get('/api/results')).json();
+  const write = data => fetch(base + '/api/results', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+  });
+  const before = await quiz();
+  assert.equal((await get('/results')).status, 200);
+  assert.deepEqual(await read(), {});
+  const song = { number: 2, title: 'Песня' };
+  const round = { run: 'first', kind: 'bingo', entries: [song], total: 3, finished: false };
+  assert.equal((await write(round)).status, 200);
+  assert.equal((await write({ ...round, entries: [song, song] })).status, 400);
+  assert.equal((await write({ ...round, kind: 'other' })).status, 400);
+  await write({ ...round, finished: true });
+  await write({ ...round, entries: [] });
+  await write({ ...round, kind: 'film', entries: [{number: 1, title: 'Фильм'}] });
+  assert.deepEqual((await read()).bingo.entries, [song]);
+  assert.equal((await read()).bingo.finished, true);
+  await write({ ...round, run: 'second', entries: [] });
+  assert.deepEqual((await read()).bingo.entries, []);
+  assert.equal((await read()).film.entries[0].title, 'Фильм');
+  assert.deepEqual(await quiz(), before);
+});

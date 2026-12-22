@@ -78,6 +78,78 @@ function recall(kind) {
   } catch {}
   return null;
 }
+const pendingResults = new Map();
+let syncing = false;
+
+async function syncResults() {
+  if (syncing) return;
+  syncing = true;
+  try {
+    while (pendingResults.size) {
+      const [kind, body] = pendingResults.entries().next().value;
+      await request('/api/results', {
+        method:'PUT', headers:{'Content-Type':'application/json'}, body,
+        signal:AbortSignal.timeout(8000), keepalive:body.length < 16000
+      });
+      if (pendingResults.get(kind) === body) pendingResults.delete(kind);
+    }
+    $('syncWarning')?.remove();
+  } catch {
+    if (!$('syncWarning')) {
+      const warning = document.createElement('div');
+      warning.id = 'syncWarning';
+      warning.textContent = 'Результаты не переданы. Повторяем отправку…';
+      document.body.append(warning);
+    }
+    setTimeout(syncResults,3000);
+  } finally {
+    syncing = false;
+  }
+}
+
+function resultsPage() {
+  document.title = 'Результаты · Угадай всё!';
+  root.innerHTML = `<div class="results"><div class="tag">Новогодний квиз СД ИТ</div>
+    <h1>Результаты игры</h1><p id="connection" role="status">Загрузка…</p>
+    <div id="rounds"></div></div>`;
+  let last;
+  async function refresh() {
+    try {
+      const data = await request('/api/results',{signal:AbortSignal.timeout(7000)});
+      const serialized = JSON.stringify(data);
+      if (last !== serialized) {
+        const sections = ['bingo','film','photo','product'].map(kind=>{
+          const result = data[kind];
+          const section = document.createElement('section');
+          section.innerHTML = `<h2>${kind==='bingo'?'Сыгранные песни':types[kind][0]}</h2><small></small><ol></ol>`;
+          section.querySelector('small').textContent = result
+            ? `${result.entries.length} из ${result.total} · ${result.finished?'Раунд завершён':'В игре'} · ${new Date(result.updatedAt).toLocaleString('ru-RU')}`
+            : 'Раунд ещё не начинался';
+          const list = section.querySelector('ol');
+          const entries = result?.entries ?? [];
+          for (const {number,title} of kind==='bingo' ? entries.slice().reverse() : entries) {
+            const row = document.createElement('li');
+            const badge = document.createElement('b');
+            badge.textContent = '№'+number;
+            row.append(badge,title);
+            list.append(row);
+          }
+          return section;
+        });
+        $('rounds').replaceChildren(...sections);
+        last = serialized;
+      }
+      text('connection','Автообновление · Новые песни сверху');
+      $('connection').classList.remove('offline');
+    } catch {
+      text('connection','Нет связи. Данные могут устареть. Пробуем снова…');
+      $('connection').classList.add('offline');
+    }
+    setTimeout(refresh,2000);
+  }
+  refresh();
+}
+
 function menu() {
   clearInterval(timer);
   screen = 'menu';
@@ -123,12 +195,31 @@ function choose(kind) {
   const start = state => {
     window.scrollTo(0,0);
     screen = kind;
-    const save = value => remember(kind,value);
-    const finish = () => {save(null); menu();};
+    const run = state?.run ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
+    let entries = [];
+    function publish(finished = false) {
+      pendingResults.set(kind,JSON.stringify({ kind,run,entries,total:items.length,finished }));
+      syncResults();
+    }
+    const save = value => {
+      remember(kind,{...value,run});
+      if (kind === 'bingo') {
+        entries = value.played.map(number => ({
+          number, title:items.find(song=>song.id===value.order[number-1]).title || 'Без названия'
+        }));
+        publish();
+      } else if (value.review && value.index >= entries.length) {
+        entries = items.slice(0,value.index+1).map((q,i)=>({ number:i+1,title:q.name }));
+        publish();
+      }
+    };
+    const finish = () => { publish(true); remember(kind,null); menu(); };
     if (kind === 'bingo') {
+      if (state) save(state);
       runBingo({root,songs:items,defaultDuration:quiz.durations.bingo,progress:state,save,exit:menu,finish});
       return;
     }
+    if (!state?.run) publish();
     if (window.AudioContext) {
       sound ??= new AudioContext();
       sound.resume().catch(()=>{});
@@ -263,4 +354,5 @@ async function load() {
     $('retry').onclick = load;
   }
 }
-load();
+if (location.pathname === '/results' || location.pathname === '/results/') resultsPage();
+else load();

@@ -22,6 +22,33 @@ const assets = new Map([
 ]);
 const defaults = { film: 20, photo: 20, product: 20, bingo: 15 };
 
+const resultsFile = join(dataDir, 'results.json');
+function results() {
+  return existsSync(resultsFile) ? JSON.parse(readFileSync(resultsFile, 'utf8')) : {};
+}
+
+function recordResult(data) {
+  const { kind, entries, total, finished, run } = data ?? {};
+  if (typeof kind !== 'string' || !Object.hasOwn(defaults, kind) || typeof run !== 'string' ||
+      !run || !Number.isInteger(total) || total < 1 || (kind === 'bingo' && total > 25) ||
+      typeof finished !== 'boolean' || !Array.isArray(entries) || entries.length > total) return false;
+  const seen = new Set();
+  for (const item of entries) {
+    if (!Number.isInteger(item?.number) || item.number < 1 || item.number > total ||
+        seen.has(item.number) || typeof item.title !== 'string') return false;
+    seen.add(item.number);
+  }
+  const all = results();
+  const previous = all[kind];
+  // Возврат к предыдущему ответу не должен убирать уже показанные ответы.
+  if (previous?.run === run && (previous.finished || previous.entries.length > entries.length)) return true;
+  all[kind] = { run, total, finished, updatedAt: new Date().toISOString(),
+    entries: entries.map(({number, title}) => ({number, title})) };
+  writeFileSync(resultsFile + '.tmp', JSON.stringify(all));
+  renameSync(resultsFile + '.tmp', resultsFile);
+  return true;
+}
+
 function snapshot() {
   const quiz = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { revision: 0, updatedAt: null, rounds: [] };
   // Удалённые в новой версии примеры не должны возвращаться при пустом списке.
@@ -105,17 +132,18 @@ const server = createServer(async (req, res) => {
       return fail(403, 'Доступ запрещён.');
     }
     if (method === 'GET') {
-      const asset = url === '/' || url === '/index.html' ? '/quiz.html' : url;
+      const asset = ['/', '/index.html', '/results', '/results/'].includes(url) ? '/quiz.html' : url;
       if (assets.has(asset) && existsSync(join(root, asset))) {
         return send(200, readFileSync(join(root, asset)), assets.get(asset) + '; charset=utf-8');
       }
+      if (url === '/api/results') return send(200, results());
       if (url === '/api/quiz') return send(200, snapshot());
       if (media.test(url) && existsSync(imagePath(url))) return send(200, readFileSync(imagePath(url)), 'image/jpeg');
       if (audio.test(url) && existsSync(audioPath(url))) return streamAudio(res, audioPath(url), headers.range);
     }
     const upload = method === 'POST' && url === '/api/images';
     const song = method === 'POST' && url === '/api/audio';
-    if (!upload && !song && !(method === 'PUT' && url === '/api/quiz')) return fail(404, 'Не найдено.');
+    if (!upload && !song && !(method === 'PUT' && ['/api/quiz', '/api/results'].includes(url))) return fail(404, 'Не найдено.');
     const type = song ? 'audio/mpeg' : upload ? 'image/jpeg' : 'application/json';
     if (headers['content-type']?.split(';')[0] !== type) return fail(415, 'Неверный формат данных.');
     const limit = song ? 25 : 8;
@@ -145,6 +173,10 @@ const server = createServer(async (req, res) => {
     }
     let data;
     try { data = JSON.parse(body); } catch { return fail(400, 'Ошибка чтения JSON.'); }
+    if (url === '/api/results') {
+      if (!recordResult(data)) return fail(400, 'Некорректные результаты раунда.');
+      return send(200, { saved: true });
+    }
     if (!validQuiz(data)) return fail(400, 'Проверьте задания, таймеры, фотографии и песни.');
     // Проверка версии и замена файла выполняются без переключения на другой запрос.
     if (data.revision !== snapshot().revision) return fail(409, 'Презентация уже изменена.');

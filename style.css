@@ -72,7 +72,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #dialog p{font-size:20px;color:#e3dbd0}
 #actions{flex-wrap:wrap}
 dialog::backdrop{background:#000b}
-#storageWarning{position:fixed;bottom:0;background:#792012;color:white;padding:12px}
+#storageWarning,#syncWarning{position:fixed;bottom:0;background:#792012;color:white;padding:12px}
 @media(min-width:961px) and (max-height:850px){
  .welcome{padding:3vh 0}
  .art{height:21vh}
@@ -109,3 +109,14 @@ dialog::backdrop{background:#000b}
  .review>div{flex-wrap:wrap}
 }
 @media(prefers-reduced-motion:reduce){.tile{transition:none}}
+
+.results{width:min(100%,740px);margin:auto;padding:24px 16px}
+.results h1{font-size:clamp(30px,7vw,46px);margin:0 0 8px;letter-spacing:-.04em}
+.results section{margin-top:16px;background:#211e1b;border:1px solid #493e32;border-radius:18px;padding:18px}
+.results h2{font-size:20px;margin:0 0 6px}
+.results small,.results p{color:var(--dim)}
+.results ol{list-style:none;padding:0;margin:0}
+.results li{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid #ffffff1c;overflow-wrap:anywhere;line-height:1.35}
+.results li:first-child{margin-top:14px}
+.results b{color:var(--accent);font-variant-numeric:tabular-nums;min-width:2.4em;text-align:center}
+.results .offline{color:#ff9980}
