@@ -129,3 +129,16 @@ dialog::backdrop{background:#000b}
  .lobby .brand{max-width:none}
  .lobby .tools{margin-left:auto}
 }
+
+.sessions{font-size:15px;margin-top:14px;color:#fff}
+.sessions form,.session-list>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 0}
+.sessions input{min-width:100px;flex:1;background:#171411;border:1px solid #605648;border-radius:10px;padding:12px}
+.session-list{max-height:44dvh;overflow:auto}
+.session-list>div{border-top:1px solid #ffffff20}
+.session-list strong{margin-right:auto;color:var(--accent)}
+.session-list .btn{padding:10px;font-size:14px}
+
+.delete-session{color:#ff766d;border:1px solid #913f39;border-radius:10px;width:40px;height:40px;font-size:28px}
+.delete-session:hover{background:#702a25;color:white}
+
+.session-list small{display:block;color:var(--dim);font-weight:400;margin-top:4px}

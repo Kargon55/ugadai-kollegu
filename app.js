@@ -16,6 +16,7 @@ const number = kind => Object.keys(types).indexOf(kind) + 1;
 async function request(url, options = {}) {
   const response = await fetch(url, {cache:'no-store', ...options});
   const data = await response.json().catch(() => null);
+  if (response.status === 403) throw Object.assign(new Error('Нужна действующая ссылка управления.'), {status:403});
   if (response.status === 404) throw Object.assign(new Error('Не найдено'), {status:404});
   if (!response.ok || !data) throw new Error(response.status === 409
     ? 'Другой организатор уже сохранил изменения. Скопируйте свои правки и обновите страницу.'
@@ -52,8 +53,28 @@ function ask(title, message, options) {
 }
 let session;
 const sessionKey = 'sd-quiz-host';
+const historyKey = code => 'sd-quiz-owner:' + code;
+function archiveSession(item) {
+  if (!item?.token || !/^\d{6}$/.test(item.code)) return;
+  localStorage.setItem(historyKey(item.code), JSON.stringify(item));
+}
+function mySessions() {
+  const list = new Map();
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith('sd-quiz-owner:')) continue;
+      const item = JSON.parse(localStorage.getItem(key));
+      if (item?.token && key === historyKey(item.code)) list.set(item.code,item);
+    }
+  } catch {}
+  if (session) list.set(session.code,session);
+  return [...list.values()].sort((a,b)=>(b.used || 0)-(a.used || 0));
+}
 try {
+  archiveSession(JSON.parse(localStorage.getItem(sessionKey)));
   session = JSON.parse(sessionStorage.getItem(sessionKey) || localStorage.getItem(sessionKey));
+  if (session) session = JSON.parse(localStorage.getItem(historyKey(session.code))) || session;
+  archiveSession(session);
   if (session) sessionStorage.setItem(sessionKey, JSON.stringify(session));
 } catch {}
 
@@ -65,6 +86,8 @@ function saveSession() {
         if (legacy) localStorage.setItem(storageKey(kind), legacy);
       }
     }
+    session.used = Date.now();
+    archiveSession(session);
     sessionStorage.setItem(sessionKey,JSON.stringify(session));
     localStorage.setItem(sessionKey,JSON.stringify(session));
   } catch {
@@ -88,14 +111,122 @@ async function ensureSession() {
   }
 }
 
+function forget(item) {
+  for (const kind of Object.keys(types)) {
+    pendingResults.delete(item.code + ':' + kind);
+    localStorage.removeItem(storageKey(kind,item.code));
+  }
+  localStorage.removeItem(historyKey(item.code));
+  if (JSON.parse(localStorage.getItem(sessionKey))?.code === item.code) localStorage.removeItem(sessionKey);
+  if (session?.code === item.code) {
+    sessionStorage.removeItem(sessionKey);
+    session = null;
+    menu();
+  }
+}
+
+function manage(item,method='GET') {
+  return request('/api/sessions/'+item.code,{
+    method, headers:{'X-Session-Token':item.token}, signal:AbortSignal.timeout(8000)
+  });
+}
+
+async function deleteSession(item) {
+  if (!confirm(`Удалить сессию ${item.code} навсегда? Прогресс и результаты будут удалены, ссылки перестанут работать. Вопросы, фото и музыка сохранятся.`)) return;
+  try {
+    await manage(item,'DELETE');
+  } catch (error) {
+    if (error.status !== 404) return alert(error.message);
+  }
+  forget(item);
+  showHistory();
+}
+
+async function activate(item) {
+  try {
+    const {progress} = await manage(item);
+    for (const kind of Object.keys(types)) {
+      if (!Object.hasOwn(progress,kind) || pendingResults.has(item.code+':'+kind)) continue;
+      const key = storageKey(kind,item.code);
+      if (progress[kind]) localStorage.setItem(key,JSON.stringify(progress[kind]));
+      else localStorage.removeItem(key);
+    }
+    session = item;
+    saveSession();
+    $('dialog').close();
+    menu();
+  } catch (error) {
+    if (error.status === 404) {
+      if ($('dialog').open) $('dialog').close();
+      forget(item);
+      alert('Сессия удалена или не найдена.');
+    } else alert(error.message);
+    menu();
+  }
+}
+
+function showHistory() {
+  if ($('dialog').open) $('dialog').close();
+  ask('Мои сессии','Выберите игру или введите её код.',{'В меню':null});
+  const list = document.createElement('div');
+  list.className = 'sessions';
+  list.innerHTML = `<form><input aria-label="Код сессии" inputmode="numeric" placeholder="Код сессии" maxlength="6" pattern="[0-9]{6}" required>
+    <button class="btn primary">Открыть</button></form><div class="session-list"></div>`;
+  $('message').append(list);
+  const items = mySessions();
+  const rows = list.querySelector('.session-list');
+  const input = list.querySelector('input');
+
+  list.querySelector('form').onsubmit = event=>{
+    event.preventDefault();
+    const item = items.find(row=>row.code===input.value);
+    if (item) activate(item);
+    else alert('В этом браузере нет ключа управления этой сессией.');
+  };
+  for (const item of items) {
+    const row = document.createElement('div');
+    const label = document.createElement('strong');
+    label.textContent = item.code + (item.code===session?.code ? ' · Текущая' : '');
+    if (item.used) {
+      const stamp = document.createElement('small');
+      stamp.textContent = new Date(item.used).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});
+      label.append(stamp);
+    }
+    const open = document.createElement('button');
+    open.className = 'btn';
+    open.textContent = 'Продолжить';
+    open.onclick = ()=>activate(item);
+    row.append(label, open);
+    const remove = document.createElement('button');
+    remove.className = 'delete-session';
+    remove.textContent = '×';
+    remove.title = 'Удалить сессию ' + item.code;
+    remove.setAttribute('aria-label',remove.title);
+    remove.onclick = ()=>deleteSession(item);
+    row.append(remove);
+    rows.append(row);
+  }
+}
+
 async function showSession() {
+  if (!session && mySessions().length) return showHistory();
   if (!await ensureSession()) return;
   const url = location.origin + '/results/' + session.code;
   ask('Сессия ' + session.code, 'Откройте на телефоне /results и введите код или скопируйте ссылку.', {
-    'Скопировать ссылку': async () => {
+    'Скопировать ссылку на результаты': async () => {
       try { await navigator.clipboard.writeText(url); }
       catch { prompt('Скопируйте ссылку на результаты',url); }
     },
+    'Скопировать ссылку управления': async () => {
+      const link = location.origin + '/#host=' + session.code + '.' + session.token;
+      try {
+        await navigator.clipboard.writeText(link);
+        alert('Ссылка управления скопирована. По ней можно продолжить или удалить игру. Передавайте её только ведущему.');
+      } catch {
+        if (confirm('Показать ссылку управления? Сначала отключите демонстрацию экрана.')) prompt('Только для ведущего',link);
+      }
+    },
+    'Мои сессии':showHistory,
     'Новая игра': () => ask('Начать новую игру?', 'Вы получите новый код. Результаты предыдущей игры останутся по старой ссылке.', {
       'Создать сессию': async () => {
         const old = session;
@@ -106,7 +237,7 @@ async function showSession() {
       },
       'Отмена':null
     }),
-    'Закрыть':null
+    'Готово':null
   });
   const link = document.createElement('a');
   link.href = url;
@@ -129,7 +260,7 @@ function enterCode(message = '') {
     location.assign('/results/' + $('code').value);
   };
 }
-const storageKey = kind => 'sd-quiz-v1:' + (session ? session.code + ':' : '') + kind;
+const storageKey = (kind,code = session?.code) => 'sd-quiz-v1:' + (code ? code + ':' : '') + kind;
 function signature(kind) {
   // Не храним тексты ответов и названия песен в прогрессе ведущего.
   let hash = 2166136261;
@@ -171,6 +302,11 @@ async function syncResults() {
       await request('/api/results/' + code, {
         method:'PUT', headers:{'Content-Type':'application/json','X-Session-Token':token}, body,
         signal:AbortSignal.timeout(8000), keepalive:body.length < 16000
+      }).catch(error => {
+        if (![403,404].includes(error.status)) throw error;
+        const active = session?.code === code;
+        forget(pending);
+        if (active) alert('Сессия удалена или доступ отозван.');
       });
       if (pendingResults.get(key) === pending) pendingResults.delete(key);
     }
@@ -252,6 +388,7 @@ function menu() {
       </button>`).join('')}</div>
     <footer><span>СД ИТ</span><span>F · Полный экран</span></footer></section>`;
   $('session').onclick = showSession;
+
   $('settings').onclick = () => edit();
   $('full').onclick = fullscreen;
   root.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => choose(b.dataset.kind));
@@ -281,8 +418,10 @@ async function choose(kind) {
     screen = kind;
     const run = state?.run ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
     let entries = [];
-    function publish(finished = false) {
-      const body = JSON.stringify({ kind,run,entries,total:items.length,finished });
+    function publish(value) {
+      const finished = !value;
+      const progress = value ? { signature:signature(kind), state:{...value,run} } : null;
+      const body = JSON.stringify({ kind,run,entries,total:items.length,finished,progress });
       pendingResults.set(session.code + ':' + kind,{...session,body});
       syncResults();
     }
@@ -292,19 +431,17 @@ async function choose(kind) {
         entries = value.played.map(number => ({
           number, title:items.find(song=>song.id===value.order[number-1]).title || 'Без названия'
         }));
-        publish();
       } else if (value.review && value.index >= entries.length) {
         entries = items.slice(0,value.index+1).map((q,i)=>({ number:i+1,title:q.name }));
-        publish();
       }
+      publish(value);
     };
-    const finish = () => { publish(true); remember(kind,null); menu(); };
+    const finish = () => { publish(null); remember(kind,null); menu(); };
     if (kind === 'bingo') {
       if (state) save(state);
       runBingo({root,songs:items,defaultDuration:quiz.durations.bingo,progress:state,save,exit:menu,finish});
       return;
     }
-    if (!state?.run) publish();
     if (window.AudioContext) {
       sound ??= new AudioContext();
       sound.resume().catch(()=>{});
@@ -432,8 +569,12 @@ document.addEventListener('keydown',e=>{
 });
 async function load() {
   try {
+    const host = /^#host=(\d{6})\.([a-f0-9-]{36})$/.exec(location.hash);
+    if (host) history.replaceState(null,'',location.pathname);
     quiz = await request('/api/quiz');
-    menu();
+    if (host) await activate({code:host[1],token:host[2]});
+    else if (session) await activate(session);
+    else menu();
   } catch {
     root.innerHTML = '<p class="loading">Не удалось загрузить игру. Запустите сервер командой <code>node server.mjs</code> и откройте его адрес. <button class="btn" id="retry">Повторить</button></p>';
     $('retry').onclick = load;
