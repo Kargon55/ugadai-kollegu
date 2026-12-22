@@ -1,5 +1,5 @@
 window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 'film' }) {
-  const tabs = { film: 'Фильмы', photo: 'Коллеги', product: 'Товары', bingo: 'Бинго' };
+  const tabs = { film: 'Фильмы', photo: 'Коллеги', product: 'ИТ-продукты', bingo: 'Бинго' };
   let dirty = false, busy = false;
   let activeAudio, previewTimer;
 
@@ -171,9 +171,9 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
       pair.append(photoSlot(item, 'questionImage', 'Фрагмент'), photoSlot(item, 'answerImage', 'Полное фото'));
       card.append(pair, textField(item, 'name', 'Имя коллеги'));
     } else {
-      pair.append(textField(item, 'author', 'Имя покупателя'), selectField('Оценка', item.rating,
+      pair.append(textField(item, 'author', 'Имя пользователя'), selectField('Оценка', item.rating,
         { 1: '★', 2: '★★', 3: '★★★', 4: '★★★★', 5: '★★★★★' }, v => item.rating = Number(v)));
-      card.append(pair, textField(item, 'prompt', 'Отзыв', 5), textField(item, 'name', 'Название товара'));
+      card.append(pair, textField(item, 'prompt', 'Отзыв', 5), textField(item, 'name', 'Название ИТ-продукта'));
     }
     item.choices ??= ['', '', '', ''];
     const choices = element('div', 'qe-pair');
@@ -218,9 +218,11 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
       const start = Math.floor(song.start);
       time.replaceChildren(
         numberField('Начало · минуты', Math.floor(start / 60), 0, 1440, m => updateStart(m * 60 + Math.floor(song.start) % 60)),
-        numberField('Секунды', start % 60, 0, 59, s => updateStart(Math.floor(song.start / 60) * 60 + s)));
+        numberField('Начало · секунды', start % 60, 0, 59, s => updateStart(Math.floor(song.start / 60) * 60 + s)));
     }
     renderTime();
+    const duration = numberField('Длительность фрагмента, сек.', song.duration ?? quiz.durations.bingo, 1, 3600,
+      value => { stopAudio(); song.duration = value; });
     const actions = element('div', 'qe-row');
     actions.append(button('Начать отсюда', () => updateStart(Math.floor(audio.currentTime), true)),
       button('▶ Прослушать фрагмент', async () => {
@@ -231,7 +233,7 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
         try {
           await audio.play();
           if (activeAudio === audio) {
-            const end = song.start + quiz.durations.bingo;
+            const end = song.start + (song.duration ?? quiz.durations.bingo);
             function checkEnd() {
               if (activeAudio !== audio || audio.paused) return;
               if (audio.currentTime >= end) stopAudio();
@@ -243,7 +245,7 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
           if (error.name !== 'AbortError') message('Не удалось воспроизвести фрагмент', true);
         }
       }));
-    card.append(textField(song, 'title', 'Исполнитель и название'), audio, time, actions);
+    card.append(textField(song, 'title', 'Исполнитель и название'), audio, time, duration, actions);
   }
 
   async function addSongs(files) {
@@ -258,7 +260,7 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
       for (const file of files) {
         message('Загрузка · ' + file.name);
         const src = await upload('audio', file.slice(0, file.size, 'audio/mpeg'));
-        quiz.songs.push({ id: id(), title: file.name.replace(/\.mp3$/i, ''), src, start: 0 });
+        quiz.songs.push({ id: id(), title: file.name.replace(/\.mp3$/i, ''), src, start: 0, duration: 15 });
         changed();
       }
     } finally {
@@ -271,13 +273,13 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
     for (const item of navigation.children) item.setAttribute('aria-pressed', item.dataset.tab === tab);
     const music = tab === 'bingo';
     const items = music ? quiz.songs : quiz.rounds.filter(q => q.kind === tab);
-    const duration = numberField(music ? 'Фрагмент, сек.' : 'Таймер, сек.', quiz.durations[tab], 1, 3600,
-      value => { quiz.durations[tab] = value; });
-    tools.replaceChildren(duration);
+    tools.replaceChildren();
     if (music) {
       tools.append(element('span', '', items.length + ' / 25 песен'));
       if (items.length < 25) tools.append(filePicker('＋ Загрузить MP3', '.mp3,audio/mpeg', addSongs, true));
     } else {
+      tools.append(numberField('Таймер, сек.', quiz.durations[tab], 1, 3600,
+        value => { quiz.durations[tab] = value; }));
       tools.append(button('＋ Добавить вопрос', () => {
         quiz.rounds.push({ id: id(), kind: tab, name: '', answerMode: 'free', choices: ['', '', '', ''],
           questionImage: '', answerImage: '', prompt: '', key: '', priority: '', heading: '', criteria: '',

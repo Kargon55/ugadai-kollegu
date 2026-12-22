@@ -4,7 +4,7 @@ const root = $('root');
 const types = {
   film: ['Угадай фильм', 'Задачи из Jira', 'Какой это фильм?'],
   photo: ['Угадай коллегу', 'Фрагменты фото', 'Кто это?'],
-  product: ['Угадай товар', 'Отзывы покупателей', 'Что за товар?'],
+  product: ['Угадай продукт', 'Отзывы пользователей', 'Что за ИТ-продукт?'],
   bingo: ['Музыкальное бинго', 'Поле 5 × 5']
 };
 const questions = kind => kind === 'bingo' ? quiz.songs : quiz.rounds.filter(r => r.kind === kind);
@@ -126,18 +126,18 @@ function choose(kind) {
     const save = value => remember(kind,value);
     const finish = () => {save(null); menu();};
     if (kind === 'bingo') {
-      runBingo({root,songs:items,duration:quiz.durations.bingo,progress:state,save,exit:menu,finish});
+      runBingo({root,songs:items,defaultDuration:quiz.durations.bingo,progress:state,save,exit:menu,finish});
       return;
     }
     if (window.AudioContext) {
       sound ??= new AudioContext();
       sound.resume().catch(()=>{});
     }
-    game = {items,kind,save,finish,index:state?.index ?? 0,answer:state?.answer ?? false};
+    game = {items,kind,save,finish,index:state?.index ?? 0,answer:state?.review ?? false};
     scene(state?.left);
   };
   if (progress) ask(types[kind][0],kind === 'bingo' ? `Сыграно ${progress.played.length} из ${items.length}` :
-    `Вопрос ${progress.index+1} из ${items.length}`,{'Продолжить':()=>start(progress),'Начать заново':()=>start(null),'В меню':null});
+    `${progress.review ? 'Ответ' : 'Вопрос'} ${progress.index+1} из ${items.length}`,{'Продолжить':()=>start(progress),'Начать заново':()=>start(null),'В меню':null});
   else start(null);
 }
 function beep() {
@@ -151,7 +151,7 @@ function beep() {
 }
 function persist() {
   const {index,answer,left} = game;
-  game.save({index,answer,left});
+  game.save({index,review:answer,left});
 }
 function countdown(left) {
   const end = Date.now()+left*1000;
@@ -177,12 +177,16 @@ function scene(left) {
   clearInterval(timer);
   const {kind,index,answer,items} = game;
   const q = items[index];
+  const last = index + 1 === items.length;
+  const nextLabel = answer
+    ? (last ? 'Завершить раунд' : 'Следующий ответ')
+    : (last ? 'Показать ответы' : 'Следующий вопрос');
   root.innerHTML = `<section class="stage">
     <header class="bar"><button class="btn" id="leave">← В меню</button>
-    <strong>${types[kind][0]} · ${index+1} / ${items.length}</strong><span id="clock"></span></header>
+    <strong>${types[kind][0]} · ${answer ? 'Ответ' : 'Вопрос'} ${index+1} / ${items.length}</strong><span id="clock"></span></header>
     <article id="content"></article>
     <nav><button class="btn" id="prev" ${!index&&!answer?'disabled':''}>← Назад</button>
-    <button class="btn primary" id="next">${!answer?'Показать ответ':index+1===items.length?'Завершить раунд':'Следующий вопрос'} →</button></nav>
+    <button class="btn primary" id="next">${nextLabel} →</button></nav>
     </section>`;
   const content = $('content');
   if (answer) {
@@ -225,17 +229,20 @@ function scene(left) {
   window.scrollTo(0,0);
 }
 function next() {
-  if (game.answer) {
-    if (game.index + 1 === game.items.length) return game.finish();
-    game.index++;
+  if (game.index + 1 < game.items.length) game.index++;
+  else if (game.answer) return game.finish();
+  else {
+    game.answer = true;
+    game.index = 0;
   }
-  game.answer = !game.answer;
   scene();
 }
 function previous() {
-  if (!game.answer && !game.index) return;
-  if (!game.answer) game.index--;
-  game.answer = !game.answer;
+  if (game.index > 0) game.index--;
+  else if (game.answer) {
+    game.answer = false;
+    game.index = game.items.length - 1;
+  } else return;
   scene();
 }
 document.addEventListener('keydown',e=>{

@@ -99,7 +99,12 @@ test('MP3 upload, partial delivery and bingo limits', async t => {
   const songs = Array.from({ length: 26 }, (_, i) => ({ id: String(i), title: 'Тест', start: 1.5, src: url }));
   assert.equal((await put({ ...data, songs })).status, 400);
   assert.equal((await put({ ...data, songs: [{ ...songs[0], start: -1 }] })).status, 400);
+  for (const duration of [0, 1.5, 3601, null]) {
+    assert.equal((await put({ ...data, songs: [{ ...songs[0], duration }] })).status, 400);
+  }
   songs.pop();
+  songs[0].duration = 7;
+  songs[1].duration = 24;
   assert.equal((await put({ ...data, songs })).status, 200);
   assert.deepEqual((await quiz()).songs, songs);
 });
