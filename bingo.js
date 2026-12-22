@@ -1,4 +1,4 @@
-window.runBingo = function runBingo({ root, songs, duration, progress, save, exit, finish }) {
+window.runBingo = function runBingo({ root, songs, defaultDuration, progress, save, exit, finish }) {
   const byId = new Map(songs.map(song => [song.id, song]));
   const order = progress?.order?.slice() ?? songs.map(song => song.id);
   if (!progress) {
@@ -81,7 +81,8 @@ window.runBingo = function runBingo({ root, songs, duration, progress, save, exi
     find('[data-replay]').focus({ preventScroll: true });
     const track = audio = new Audio();
     const start = Number(song.start) || 0;
-    const end = start + Number(duration);
+    const duration = song.duration ?? defaultDuration;
+    const end = start + duration;
     function displayTime(remaining, total) {
       const seconds = Math.ceil(remaining);
       time.textContent = [Math.floor(seconds / 60), seconds % 60].map(v => String(v).padStart(2, '0')).join(':');

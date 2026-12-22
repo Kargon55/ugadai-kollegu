@@ -61,6 +61,7 @@ function validQuiz(data) {
       (typeof url === 'string' && media.test(url) && existsSync(imagePath(url))))
   ) && data.songs.every(s =>
     typeof s.title === 'string' && Number.isFinite(s.start) && s.start >= 0 && s.start <= 86400
+    && (s.duration === undefined || (Number.isInteger(s.duration) && s.duration >= 1 && s.duration <= 3600))
     && typeof s.src === 'string' && audio.test(s.src) && existsSync(audioPath(s.src))
   );
 }
