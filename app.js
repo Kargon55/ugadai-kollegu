@@ -16,6 +16,7 @@ const number = kind => Object.keys(types).indexOf(kind) + 1;
 async function request(url, options = {}) {
   const response = await fetch(url, {cache:'no-store', ...options});
   const data = await response.json().catch(() => null);
+  if (response.status === 404) throw Object.assign(new Error('Не найдено'), {status:404});
   if (!response.ok || !data) throw new Error(response.status === 409
     ? 'Другой организатор уже сохранил изменения. Скопируйте свои правки и обновите страницу.'
     : data?.error || 'Не удалось получить данные. Проверьте подключение к серверу.');
@@ -49,7 +50,86 @@ function ask(title, message, options) {
   });
   $('dialog').showModal();
 }
-const storageKey = kind => 'sd-quiz-v1:' + kind;
+let session;
+const sessionKey = 'sd-quiz-host';
+try {
+  session = JSON.parse(sessionStorage.getItem(sessionKey) || localStorage.getItem(sessionKey));
+  if (session) sessionStorage.setItem(sessionKey, JSON.stringify(session));
+} catch {}
+
+function saveSession() {
+  try {
+    if (!localStorage.getItem(sessionKey)) {
+      for (const kind of Object.keys(types)) {
+        const legacy = localStorage.getItem('sd-quiz-v1:' + kind);
+        if (legacy) localStorage.setItem(storageKey(kind), legacy);
+      }
+    }
+    sessionStorage.setItem(sessionKey,JSON.stringify(session));
+    localStorage.setItem(sessionKey,JSON.stringify(session));
+  } catch {
+    alert('Браузер не сохраняет сессию. Не закрывайте вкладку.');
+  }
+}
+
+let creating;
+async function ensureSession() {
+  if (session) return true;
+  try {
+    creating ??= request('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'}});
+    session = await creating;
+    saveSession();
+    return true;
+  } catch {
+    alert('Не удалось создать сессию. Проверьте соединение и попробуйте ещё раз.');
+    return false;
+  } finally {
+    creating = null;
+  }
+}
+
+async function showSession() {
+  if (!await ensureSession()) return;
+  const url = location.origin + '/results/' + session.code;
+  ask('Сессия ' + session.code, 'Откройте на телефоне /results и введите код или скопируйте ссылку.', {
+    'Скопировать ссылку': async () => {
+      try { await navigator.clipboard.writeText(url); }
+      catch { prompt('Скопируйте ссылку на результаты',url); }
+    },
+    'Новая игра': () => ask('Начать новую игру?', 'Вы получите новый код. Результаты предыдущей игры останутся по старой ссылке.', {
+      'Создать сессию': async () => {
+        const old = session;
+        session = null;
+        if (!await ensureSession()) { session = old; return; }
+        menu();
+        showSession();
+      },
+      'Отмена':null
+    }),
+    'Закрыть':null
+  });
+  const link = document.createElement('a');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = url;
+  $('message').append(document.createElement('br'),link);
+}
+
+function enterCode(message = '') {
+  root.innerHTML = `<div class="results"><div class="tag">Новогодний квиз СД ИТ</div>
+    <h1>Результаты игры</h1>
+    <form id="join"><label>Введите код сессии ведущего
+      <input required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" id="code" autofocus>
+    </label><button class="btn primary">Показать результаты</button></form>
+    <p id="notice" role="status"></p></div>`;
+  text('notice',message);
+  $('join').onsubmit = event => {
+    event.preventDefault();
+    location.assign('/results/' + $('code').value);
+  };
+}
+const storageKey = kind => 'sd-quiz-v1:' + (session ? session.code + ':' : '') + kind;
 function signature(kind) {
   // Не храним тексты ответов и названия песен в прогрессе ведущего.
   let hash = 2166136261;
@@ -86,12 +166,13 @@ async function syncResults() {
   syncing = true;
   try {
     while (pendingResults.size) {
-      const [kind, body] = pendingResults.entries().next().value;
-      await request('/api/results', {
-        method:'PUT', headers:{'Content-Type':'application/json'}, body,
+      const [key, pending] = pendingResults.entries().next().value;
+      const {code,token,body} = pending;
+      await request('/api/results/' + code, {
+        method:'PUT', headers:{'Content-Type':'application/json','X-Session-Token':token}, body,
         signal:AbortSignal.timeout(8000), keepalive:body.length < 16000
       });
-      if (pendingResults.get(kind) === body) pendingResults.delete(kind);
+      if (pendingResults.get(key) === pending) pendingResults.delete(key);
     }
     $('syncWarning')?.remove();
   } catch {
@@ -107,15 +188,15 @@ async function syncResults() {
   }
 }
 
-function resultsPage() {
+function resultsPage(code) {
   document.title = 'Результаты · Угадай всё!';
   root.innerHTML = `<div class="results"><div class="tag">Новогодний квиз СД ИТ</div>
-    <h1>Результаты игры</h1><p id="connection" role="status">Загрузка…</p>
+    <h1>Результаты игры</h1><a href="/results">Сессия ${code} · Сменить код</a><p id="connection" role="status">Загрузка…</p>
     <div id="rounds"></div></div>`;
   let last;
   async function refresh() {
     try {
-      const data = await request('/api/results',{signal:AbortSignal.timeout(7000)});
+      const data = await request('/api/results/' + code,{signal:AbortSignal.timeout(7000)});
       const serialized = JSON.stringify(data);
       if (last !== serialized) {
         const sections = ['bingo','film','photo','product'].map(kind=>{
@@ -141,7 +222,8 @@ function resultsPage() {
       }
       text('connection','Автообновление · Новые песни сверху');
       $('connection').classList.remove('offline');
-    } catch {
+    } catch (error) {
+      if (error.status === 404) return enterCode('Сессия не найдена. Проверьте код.');
       text('connection','Нет связи. Данные могут устареть. Пробуем снова…');
       $('connection').classList.add('offline');
     }
@@ -156,7 +238,7 @@ function menu() {
   game = null;
   root.innerHTML = `<section class="lobby">
     <header class="bar"><div class="brand">${icon('snow')}Новогодний квиз СД ИТ</div>
-      <div class="tools"><button class="btn" id="settings">Настройки</button>
+      <div class="tools"><button class="btn" id="session">Сессия</button><button class="btn" id="settings">Настройки</button>
       <button class="btn" id="full" aria-label="Полный экран" title="Полный экран (F)">⛶</button></div>
     </header>
     <div class="welcome"><div class="headline">${icon('star')}<h1>Угадай <em>всё!</em></h1>${icon('star')}</div>
@@ -169,6 +251,7 @@ function menu() {
         <span class="bottom"><span>${recall(kind) ? 'Продолжить' : questions(kind).length ? 'Начать' : 'Настроить'}</span><b>↗</b></span>
       </button>`).join('')}</div>
     <footer><span>СД ИТ</span><span>F · Полный экран</span></footer></section>`;
+  $('session').onclick = showSession;
   $('settings').onclick = () => edit();
   $('full').onclick = fullscreen;
   root.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => choose(b.dataset.kind));
@@ -178,7 +261,7 @@ function fullscreen() {
   const task = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
   task?.catch(()=>alert('Полный экран недоступен в этом браузере.'));
 }
-function choose(kind) {
+async function choose(kind) {
   const items = questions(kind);
   const empty = s => !s?.trim();
   const bad = kind === 'bingo' ? -1 : items.findIndex(q=>empty(q.name) ||
@@ -191,6 +274,7 @@ function choose(kind) {
       kind === 'bingo' ? 'Загрузите хотя бы одну песню.' : 'Добавьте хотя бы один вопрос.',{'Настройки':()=>edit(kind),'В меню':null});
     return;
   }
+  if (!await ensureSession() || screen !== 'menu') return;
   const progress = recall(kind);
   const start = state => {
     window.scrollTo(0,0);
@@ -198,7 +282,8 @@ function choose(kind) {
     const run = state?.run ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
     let entries = [];
     function publish(finished = false) {
-      pendingResults.set(kind,JSON.stringify({ kind,run,entries,total:items.length,finished }));
+      const body = JSON.stringify({ kind,run,entries,total:items.length,finished });
+      pendingResults.set(session.code + ':' + kind,{...session,body});
       syncResults();
     }
     const save = value => {
@@ -354,5 +439,7 @@ async function load() {
     $('retry').onclick = load;
   }
 }
-if (location.pathname === '/results' || location.pathname === '/results/') resultsPage();
-else load();
+const resultPath = /^\/results(?:\/(\d{6}))?\/?$/.exec(location.pathname);
+if (!resultPath) load();
+else if (resultPath[1]) resultsPage(resultPath[1]);
+else enterCode();
