@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+
+async function start(t, old) {
+  const root = mkdtempSync(join(tmpdir(), 'quiz-test-'));
+  const dir = join(root, 'storage');
+  copyFileSync(new URL('../server.mjs', import.meta.url), join(root, 'server.mjs'));
+  writeFileSync(join(root, 'quiz.html'), '<p>Quiz</p>');
+  copyFileSync(new URL('../examples.json', import.meta.url), join(root, 'examples.json'));
+  const child = spawn(process.execPath, ['server.mjs'], { cwd: root,
+    env: { ...process.env, HOST: '127.0.0.1', PORT: '0', DATA_DIR: dir }, stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(async () => {
+    if (child.exitCode === null && child.kill()) await once(child, 'exit');
+    rmSync(root, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const [line] = await Promise.race([
+    once(child.stdout, 'data'), once(child, 'exit').then(() => { throw new Error('Server stopped'); })
+  ]);
+  const base = line.toString().trim();
+  const file = join(dir, 'quiz.json');
+  if (old) writeFileSync(file, JSON.stringify(old));
+  const get = (path, headers) => fetch(base + path, { headers });
+  const quiz = async () => (await get('/api/quiz')).json();
+  const put = data => fetch(base + '/api/quiz', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+  });
+  const upload = (path, type, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': type }, body });
+  return { base, file, get, quiz, put, upload };
+}
+
+test('legacy photos, examples, drafts and concurrent saves', async t => {
+  const old = { revision: 3, updatedAt: null, rounds: [{ id: 'photo1', name: 'А' }] };
+  const { file, quiz, put, get, upload } = await start(t, old);
+  const data = await quiz();
+  assert.deepEqual(data.rounds.map(r => r.kind), ['film', 'photo', 'product']);
+  assert.equal(data.rounds[1].name, 'А');
+  assert.deepEqual(JSON.parse(readFileSync(file)), old);
+  assert.equal((await put(old)).status, 400);
+  const jpeg = Buffer.from([255, 216, 255, 217]);
+  const { url } = await (await upload('/api/images', 'image/jpeg', jpeg)).json();
+  assert.deepEqual(Buffer.from(await (await get(url)).arrayBuffer()), jpeg);
+  data.rounds[1].answerImage = url;
+  data.rounds[0].prompt = 'Описание';
+  data.rounds[2].rating = 4;
+  const results = await Promise.all([put(data), put(data)]);
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
+  const saved = await quiz();
+  assert.equal(saved.revision, 4);
+  assert.deepEqual(saved.rounds, data.rounds);
+  assert.equal((await put({ ...saved, rounds: [] })).status, 200);
+  assert.deepEqual((await quiz()).rounds, []);
+});
+
+test('new quiz defaults, validation, static allowlist and HTTPS origin', async t => {
+  const { quiz, file, put, get, base } = await start(t);
+  const data = await quiz();
+  assert.equal(existsSync(file), false);
+  assert.deepEqual(data.durations, { film: 20, photo: 20, product: 20, bingo: 15 });
+  assert.deepEqual(data.songs, []);
+  assert.equal(data.rounds.length, 2);
+  assert.equal((await get('/')).status, 200);
+  assert.equal((await get('/server.mjs')).status, 404);
+  assert.equal((await get('/api/quiz', { origin: 'https://example.org' })).status, 403);
+  assert.equal((await get('/api/quiz', { origin: base.replace('http:', 'https:') })).status, 200);
+  for (const patch of [
+    { durations: { ...data.durations, film: 3601 } }, { durations: { ...data.durations, photo: 0 } },
+    { rounds: [{ id: 'x', kind: 'product', rating: 6 }] }, { rounds: [{ id: 'x', kind: 'film', answerMode: 'choices' }] },
+    { rounds: [data.rounds[0], data.rounds[0]] }, { rounds: [{ id: 'x', kind: 'photo', answerImage: '/data' }] }
+  ]) assert.equal((await put({ ...data, ...patch })).status, 400);
+});
+
+test('MP3 upload, partial delivery and bingo limits', async t => {
+  const { quiz, upload, get, put } = await start(t);
+  const mp3 = Buffer.alloc(417);
+  mp3.set([0xff, 0xfb, 0x90, 0x00]);
+  assert.equal((await upload('/api/audio', 'audio/mpeg', 'not audio')).status, 400);
+  assert.equal((await upload('/api/audio', 'text/plain', mp3)).status, 415);
+  assert.equal((await upload('/api/audio', 'audio/mpeg', Buffer.alloc(25 * 1024 * 1024 + 1))).status, 413);
+  const response = await upload('/api/audio', 'audio/mpeg', mp3);
+  assert.equal(response.status, 201);
+  const { url } = await response.json();
+  assert.match(url, /^\/audio\//);
+  const full = await get(url);
+  assert.equal(full.headers.get('content-type'), 'audio/mpeg');
+  assert.deepEqual(Buffer.from(await full.arrayBuffer()), mp3);
+  for (const [range, start, end] of [['0-2', 0, 2], ['3-', 3, 416], ['-4', 413, 416], ['1-500', 1, 416]]) {
+    const part = await get(url, { range: 'bytes=' + range });
+    assert.equal(part.status, 206);
+    assert.equal(part.headers.get('content-range'), 'bytes ' + start + '-' + end + '/417');
+    assert.deepEqual(Buffer.from(await part.arrayBuffer()), mp3.subarray(start, end + 1));
+  }
+  assert.equal((await get(url, { range: 'bytes=417-' })).status, 416);
+  const data = await quiz();
+  const songs = Array.from({ length: 26 }, (_, i) => ({ id: String(i), title: 'Тест', start: 1.5, src: url }));
+  assert.equal((await put({ ...data, songs })).status, 400);
+  assert.equal((await put({ ...data, songs: [{ ...songs[0], start: -1 }] })).status, 400);
+  songs.pop();
+  assert.equal((await put({ ...data, songs })).status, 200);
+  assert.deepEqual((await quiz()).songs, songs);
+});

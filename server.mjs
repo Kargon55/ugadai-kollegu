@@ -1,0 +1,160 @@
+import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pipeline } from 'node:stream';
+
+const host = process.env.HOST || '127.0.0.1';
+const port = Number(process.env.PORT || 3000);
+const root = import.meta.dirname;
+const dataDir = resolve(process.env.DATA_DIR || join(root, 'data'));
+const file = join(dataDir, 'quiz.json');
+const media = /^\/media\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+const audio = /^\/audio\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+const imagePath = url => join(dataDir, url + '.jpg');
+const audioPath = url => join(dataDir, url + '.mp3');
+for (const dir of ['media', 'audio']) mkdirSync(join(dataDir, dir), { recursive: true });
+
+const assets = new Map([
+  ['/quiz.html', 'text/html'], ['/style.css', 'text/css'], ['/bingo.css', 'text/css'],
+  ['/editor.css', 'text/css'], ['/app.js', 'text/javascript'], ['/editor.js', 'text/javascript'],
+  ['/bingo.js', 'text/javascript'], ['/examples.json', 'application/json']
+]);
+const defaults = { film: 20, photo: 20, product: 20, bingo: 15 };
+
+function snapshot() {
+  const quiz = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { revision: 0, updatedAt: null, rounds: [] };
+  // Удалённые в новой версии примеры не должны возвращаться при пустом списке.
+  if (!quiz.durations && !quiz.songs) {
+    const examples = JSON.parse(readFileSync(join(root, 'examples.json'), 'utf8'));
+    quiz.rounds = [
+      ...examples.filter(r => r.kind === 'film'),
+      ...quiz.rounds.map(r => ({ kind: 'photo', ...r })),
+      ...examples.filter(r => r.kind === 'product')
+    ];
+    quiz.durations = defaults;
+    quiz.songs = [];
+  }
+  return quiz;
+}
+
+const textFields = ['name', 'prompt', 'key', 'priority', 'heading', 'criteria', 'explanation', 'author'];
+function validQuiz(data) {
+  if (!Array.isArray(data?.rounds) || !Array.isArray(data.songs) || data.songs.length > 25) return false;
+  for (const kind of Object.keys(defaults)) {
+    const value = data.durations?.[kind];
+    if (!Number.isInteger(value) || value < 1 || value > 3600) return false;
+  }
+  const ids = new Set();
+  for (const item of [...data.rounds, ...data.songs]) {
+    if (typeof item?.id !== 'string' || !item.id.trim() || ids.has(item.id)) return false;
+    ids.add(item.id);
+  }
+  return data.rounds.every(r =>
+    ['film', 'photo', 'product'].includes(r.kind)
+    && textFields.every(key => r[key] === undefined || typeof r[key] === 'string')
+    && (r.rating === undefined || (Number.isInteger(r.rating) && r.rating >= 1 && r.rating <= 5))
+    && (r.answerMode === undefined || ['free', 'choices'].includes(r.answerMode))
+    && (r.choices === undefined ? r.answerMode !== 'choices' : Array.isArray(r.choices) && r.choices.length === 4
+      && r.choices.every(s => typeof s === 'string' && s.length <= 120))
+    && [r.questionImage, r.answerImage].every(url => url === undefined || url === '' ||
+      (typeof url === 'string' && media.test(url) && existsSync(imagePath(url))))
+  ) && data.songs.every(s =>
+    typeof s.title === 'string' && Number.isFinite(s.start) && s.start >= 0 && s.start <= 86400
+    && typeof s.src === 'string' && audio.test(s.src) && existsSync(audioPath(s.src))
+  );
+}
+
+function streamAudio(res, filename, range) {
+  const { size } = statSync(filename);
+  let start = 0, end = size - 1;
+  res.setHeader('Accept-Ranges', 'bytes');
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/i.exec(range);
+    if (match?.[1]) {
+      start = Number(match[1]);
+      if (match[2]) end = Math.min(end, Number(match[2]));
+    } else if (match?.[2]) start = Math.max(0, size - Number(match[2]));
+    else start = size;
+    if (start > end) {
+      res.writeHead(416, { 'Content-Range': 'bytes */' + size });
+      return res.end();
+    }
+    res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
+  }
+  res.writeHead(range ? 206 : 200, { 'Content-Type': 'audio/mpeg', 'Content-Length': end - start + 1 });
+  pipeline(createReadStream(filename, { start, end }), res, error => {
+    if (error && error.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error(error.message);
+  });
+}
+
+const server = createServer(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  function send(status, body, type = 'application/json') {
+    res.writeHead(status, { 'Content-Type': type });
+    res.end(type === 'application/json' ? JSON.stringify(body) : body);
+  }
+  const fail = (status, error) => send(status, { error });
+  const { method, headers } = req;
+  const url = req.url.split('?')[0];
+  try {
+    const authority = headers.host;
+    if (!authority || (headers.origin && !['https://' + authority, 'http://' + authority].includes(headers.origin))) {
+      return fail(403, 'Доступ запрещён.');
+    }
+    if (method === 'GET') {
+      const asset = url === '/' || url === '/index.html' ? '/quiz.html' : url;
+      if (assets.has(asset) && existsSync(join(root, asset))) {
+        return send(200, readFileSync(join(root, asset)), assets.get(asset) + '; charset=utf-8');
+      }
+      if (url === '/api/quiz') return send(200, snapshot());
+      if (media.test(url) && existsSync(imagePath(url))) return send(200, readFileSync(imagePath(url)), 'image/jpeg');
+      if (audio.test(url) && existsSync(audioPath(url))) return streamAudio(res, audioPath(url), headers.range);
+    }
+    const upload = method === 'POST' && url === '/api/images';
+    const song = method === 'POST' && url === '/api/audio';
+    if (!upload && !song && !(method === 'PUT' && url === '/api/quiz')) return fail(404, 'Не найдено.');
+    const type = song ? 'audio/mpeg' : upload ? 'image/jpeg' : 'application/json';
+    if (headers['content-type']?.split(';')[0] !== type) return fail(415, 'Неверный формат данных.');
+    const limit = song ? 25 : 8;
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > limit * 1024 * 1024) return fail(413, 'Размер данных превышает ' + limit + ' МБ.');
+      chunks.push(chunk);
+    }
+    const body = Buffer.concat(chunks);
+    if (song) {
+      if (body.length < 4 || !(body.toString('latin1', 0, 3) === 'ID3' || (body[0] === 0xff && (body[1] & 0xe6) === 0xe2))) {
+        return fail(400, 'Ожидается аудиофайл MP3.');
+      }
+      const url = '/audio/' + randomUUID();
+      writeFileSync(audioPath(url), body, { flag: 'wx' });
+      return send(201, { url });
+    }
+    if (upload) {
+      if (body.length < 4 || body.readUInt16BE(0) !== 0xffd8 || body.readUInt16BE(body.length - 2) !== 0xffd9) {
+        return fail(400, 'Ожидается изображение JPEG.');
+      }
+      const url = '/media/' + randomUUID();
+      writeFileSync(imagePath(url), body, { flag: 'wx' });
+      return send(201, { url });
+    }
+    let data;
+    try { data = JSON.parse(body); } catch { return fail(400, 'Ошибка чтения JSON.'); }
+    if (!validQuiz(data)) return fail(400, 'Проверьте задания, таймеры, фотографии и песни.');
+    // Проверка версии и замена файла выполняются без переключения на другой запрос.
+    if (data.revision !== snapshot().revision) return fail(409, 'Презентация уже изменена.');
+    const next = { revision: data.revision + 1, updatedAt: new Date().toISOString(),
+      rounds: data.rounds, songs: data.songs, durations: data.durations };
+    writeFileSync(file + '.tmp', JSON.stringify(next, null, 2));
+    renameSync(file + '.tmp', file);
+    send(200, next);
+  } catch (error) {
+    console.error(error.message);
+    fail(500, 'Ошибка локального хранилища. Проверьте папку данных.');
+  }
+});
+server.listen(port, host, () => console.log('http://' + host + ':' + server.address().port));
