@@ -120,3 +120,12 @@ dialog::backdrop{background:#000b}
 .results li:first-child{margin-top:14px}
 .results b{color:var(--accent);font-variant-numeric:tabular-nums;min-width:2.4em;text-align:center}
 .results .offline{color:#ff9980}
+
+.results a,#message a{color:var(--accent);overflow-wrap:anywhere}
+#join{display:grid;gap:16px;max-width:360px;margin-top:30px}
+#code{display:block;width:100%;margin-top:12px;text-align:center;font:700 32px monospace;letter-spacing:.18em;padding:14px;background:#211e1b;border:1px solid #64533c;border-radius:12px}
+@media(max-width:620px){
+ .lobby .bar{flex-wrap:wrap;padding:10px 0}
+ .lobby .brand{max-width:none}
+ .lobby .tools{margin-left:auto}
+}

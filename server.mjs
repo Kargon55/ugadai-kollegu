@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pipeline } from 'node:stream';
@@ -13,7 +13,7 @@ const media = /^\/media\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const audio = /^\/audio\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const imagePath = url => join(dataDir, url + '.jpg');
 const audioPath = url => join(dataDir, url + '.mp3');
-for (const dir of ['media', 'audio']) mkdirSync(join(dataDir, dir), { recursive: true });
+for (const dir of ['media', 'audio', 'sessions']) mkdirSync(join(dataDir, dir), { recursive: true });
 
 const assets = new Map([
   ['/quiz.html', 'text/html'], ['/style.css', 'text/css'], ['/bingo.css', 'text/css'],
@@ -22,12 +22,20 @@ const assets = new Map([
 ]);
 const defaults = { film: 20, photo: 20, product: 20, bingo: 15 };
 
-const resultsFile = join(dataDir, 'results.json');
-function results() {
-  return existsSync(resultsFile) ? JSON.parse(readFileSync(resultsFile, 'utf8')) : {};
+function createSession() {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const code = String(randomInt(100000, 1000000));
+    const file = join(dataDir, 'sessions', code + '.json');
+    if (existsSync(file)) continue;
+    const token = randomUUID();
+    writeFileSync(file, JSON.stringify({ token, results: {} }), { flag: 'wx' });
+    return { code, token };
+  }
+  throw new Error('Не удалось выделить код игры.');
 }
 
-function recordResult(data) {
+function recordResult(data, session, file) {
+
   const { kind, entries, total, finished, run } = data ?? {};
   if (typeof kind !== 'string' || !Object.hasOwn(defaults, kind) || typeof run !== 'string' ||
       !run || !Number.isInteger(total) || total < 1 || (kind === 'bingo' && total > 25) ||
@@ -38,14 +46,14 @@ function recordResult(data) {
         seen.has(item.number) || typeof item.title !== 'string') return false;
     seen.add(item.number);
   }
-  const all = results();
+  const all = session.results;
   const previous = all[kind];
   // Возврат к предыдущему ответу не должен убирать уже показанные ответы.
   if (previous?.run === run && (previous.finished || previous.entries.length > entries.length)) return true;
   all[kind] = { run, total, finished, updatedAt: new Date().toISOString(),
     entries: entries.map(({number, title}) => ({number, title})) };
-  writeFileSync(resultsFile + '.tmp', JSON.stringify(all));
-  renameSync(resultsFile + '.tmp', resultsFile);
+  writeFileSync(file + '.tmp', JSON.stringify(session));
+  renameSync(file + '.tmp', file);
   return true;
 }
 
@@ -131,19 +139,25 @@ const server = createServer(async (req, res) => {
     if (!authority || (headers.origin && !['https://' + authority, 'http://' + authority].includes(headers.origin))) {
       return fail(403, 'Доступ запрещён.');
     }
+    if (method === 'POST' && url === '/api/sessions' && headers['content-type'] === 'application/json') {
+      return send(201, createSession());
+    }
+    const code = /^\/api\/results\/(\d{6})$/.exec(url)?.[1];
+    const sessionFile = code && join(dataDir, 'sessions', code + '.json');
+    if (sessionFile && !existsSync(sessionFile)) return fail(404, 'Сессия не найдена.');
     if (method === 'GET') {
-      const asset = ['/', '/index.html', '/results', '/results/'].includes(url) ? '/quiz.html' : url;
+      const asset = url === '/' || url === '/index.html' || /^\/results(?:\/\d{6})?\/?$/.test(url) ? '/quiz.html' : url;
       if (assets.has(asset) && existsSync(join(root, asset))) {
         return send(200, readFileSync(join(root, asset)), assets.get(asset) + '; charset=utf-8');
       }
-      if (url === '/api/results') return send(200, results());
+      if (sessionFile) return send(200, JSON.parse(readFileSync(sessionFile, 'utf8')).results);
       if (url === '/api/quiz') return send(200, snapshot());
       if (media.test(url) && existsSync(imagePath(url))) return send(200, readFileSync(imagePath(url)), 'image/jpeg');
       if (audio.test(url) && existsSync(audioPath(url))) return streamAudio(res, audioPath(url), headers.range);
     }
     const upload = method === 'POST' && url === '/api/images';
     const song = method === 'POST' && url === '/api/audio';
-    if (!upload && !song && !(method === 'PUT' && ['/api/quiz', '/api/results'].includes(url))) return fail(404, 'Не найдено.');
+    if (!upload && !song && !(method === 'PUT' && (url === '/api/quiz' || sessionFile))) return fail(404, 'Не найдено.');
     const type = song ? 'audio/mpeg' : upload ? 'image/jpeg' : 'application/json';
     if (headers['content-type']?.split(';')[0] !== type) return fail(415, 'Неверный формат данных.');
     const limit = song ? 25 : 8;
@@ -173,8 +187,10 @@ const server = createServer(async (req, res) => {
     }
     let data;
     try { data = JSON.parse(body); } catch { return fail(400, 'Ошибка чтения JSON.'); }
-    if (url === '/api/results') {
-      if (!recordResult(data)) return fail(400, 'Некорректные результаты раунда.');
+    if (sessionFile) {
+      const session = JSON.parse(readFileSync(sessionFile, 'utf8'));
+      if (headers['x-session-token'] !== session.token) return fail(403, 'Эта сессия открыта только для просмотра.');
+      if (!recordResult(data, session, sessionFile)) return fail(400, 'Некорректные результаты раунда.');
       return send(200, { saved: true });
     }
     if (!validQuiz(data)) return fail(400, 'Проверьте задания, таймеры, фотографии и песни.');

@@ -111,16 +111,32 @@ test('MP3 upload, partial delivery and bingo limits', async t => {
 
 test('results are separate from quiz data and survive completion until the round restarts', async t => {
   const { base, get, quiz } = await start(t);
-  const read = async () => (await get('/api/results')).json();
-  const write = data => fetch(base + '/api/results', {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+  const create = async () => (await fetch(base + '/api/sessions', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }
+  })).json();
+  const [first, second] = await Promise.all([create(), create()]);
+  assert.match(first.code, /^\d{6}$/);
+  assert.notEqual(first.code, second.code);
+  const read = async (code = first.code) => (await get('/api/results/' + code)).json();
+  const write = (data, token = first.token, code = first.code) => fetch(base + '/api/results/' + code, {
+    method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Session-Token': token }, body: JSON.stringify(data)
   });
   const before = await quiz();
   assert.equal((await get('/results')).status, 200);
+  assert.equal((await get('/results/' + first.code)).status, 200);
+  assert.equal((await get('/api/results/000000')).status, 404);
+  assert.equal((await get('/api/results')).status, 404);
   assert.deepEqual(await read(), {});
   const song = { number: 2, title: 'Песня' };
   const round = { run: 'first', kind: 'bingo', entries: [song], total: 3, finished: false };
   assert.equal((await write(round)).status, 200);
+  assert.equal((await write(round, second.token)).status, 403);
+  assert.equal((await write(round, '')).status, 403);
+  assert.deepEqual(await read(second.code), {});
+  assert.equal((await write({ ...round, entries: [] }, second.token, second.code)).status, 200);
+  assert.deepEqual((await read(second.code)).bingo.entries, []);
+  assert.deepEqual((await read()).bingo.entries, [song]);
+  assert.ok(!JSON.stringify(await read()).includes(first.token));
   assert.equal((await write({ ...round, entries: [song, song] })).status, 400);
   assert.equal((await write({ ...round, kind: 'other' })).status, 400);
   await write({ ...round, finished: true });
