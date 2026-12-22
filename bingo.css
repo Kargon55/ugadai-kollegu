@@ -1,0 +1,44 @@
+.bingo-play {
+  box-sizing:border-box; min-height:100dvh; display:flex; flex-direction:column;
+  align-items:center; justify-content:space-between; gap:12px; padding:clamp(12px,2vh,28px) 3vw;
+  font:700 16px Arial,sans-serif; color:#fff;
+  background:radial-gradient(ellipse at 50% 30%,#48301666,transparent 70%),#11100f;
+}
+.bingo-play :is(header,footer) {
+  width:min(100%,1200px); display:flex; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; gap:10px; position:static; padding:0; background:none; border:0;
+}
+.bingo-play h1 { margin:0; font:700 clamp(22px,3vw,48px)/1 Arial,sans-serif; letter-spacing:-.04em; }
+.bingo-play h1 span,.bingo-play [data-count],.bingo-play li::marker { color:#f7a707; }
+.bingo-play h1::before { content:"❄"; margin-right:.35em; color:#f7a707; }
+.bingo-play .bingo-board {
+  display:grid; grid-template-columns:repeat(5,1fr); grid-template-rows:repeat(5,1fr);
+  width:min(100%,1140px,145dvh); height:clamp(260px,calc(100dvh - 180px),900px);
+  gap:clamp(6px,1.25vmin,16px);
+}
+.bingo-play .bingo-board button {
+  border:1px solid #936527; border-radius:clamp(10px,2vmin,24px); padding:0;
+  background:linear-gradient(155deg,#45351e,#241e17); color:#ffb627;
+  font:700 clamp(24px,min(7.5dvh,8vw),96px)/1 Arial,sans-serif; font-variant-numeric:tabular-nums;
+}
+.bingo-play .bingo-board button.played { background:#173b35; border-color:#438477; color:#9edaca; }
+.bingo-play .bingo-board button:disabled { background:#191817; border-color:#302d2a; color:#756f66; }
+.bingo-play .bingo-board button:enabled:hover { background:#f7a707; color:#11100f; }
+.bingo-play .bingo-board button:focus-visible { outline:3px solid white; outline-offset:1px; }
+.bingo-play .bingo-number {
+  position:fixed; inset:0; z-index:9999; width:100%; height:100%; border:0; padding:0;
+  color:#f7a707; background:#11100f; font:700 min(73vw,86dvh)/1 Arial,sans-serif;
+}
+.bingo-play .bingo-number[hidden] { display:none; }
+.bingo-play dialog {
+  width:min(90vw,540px); padding:22px; border-radius:20px; color:white;
+  border:1px solid #736044; background:#211e1a; font:700 18px Arial,sans-serif;
+}
+.bingo-play dialog::backdrop { background:#000c; }
+.bingo-play dialog h2 { margin:0; }
+.bingo-play ol { max-height:55dvh; overflow:auto; line-height:1.7; overflow-wrap:anywhere; }
+@media (max-width:760px) {
+  .bingo-play h1 { order:-1; width:100%; text-align:center; }
+  .bingo-play .btn { font-size:13px; padding:8px 12px; }
+  .bingo-play .bingo-board { height:clamp(260px,calc(100dvh - 220px),118vw); }
+}
