@@ -148,4 +148,20 @@ test('results are separate from quiz data and survive completion until the round
   assert.deepEqual((await read()).bingo.entries, []);
   assert.equal((await read()).film.entries[0].title, 'Фильм');
   assert.deepEqual(await quiz(), before);
+  const manage = (method, token) => fetch(base + '/api/sessions/' + first.code, {
+    method, headers: { 'X-Session-Token':token }
+  });
+  const progress = {signature:12, state:{order:['a','b','c'],played:[2]}};
+  assert.equal((await write({...round,run:'third',progress})).status,200);
+  assert.equal((await manage('GET', second.token)).status,403);
+  assert.deepEqual((await (await manage('GET', first.token)).json()).progress.bingo,progress);
+  assert.ok(!JSON.stringify(await read()).includes('order'));
+  assert.equal((await manage('DELETE', '')).status,403);
+  assert.equal((await manage('DELETE', second.token)).status,403);
+  assert.equal((await manage('DELETE', first.token)).status,200);
+  assert.equal((await manage('GET', first.token)).status,404);
+  assert.equal((await get('/api/results/' + first.code)).status,404);
+  assert.equal((await write(round)).status,404);
+  assert.equal((await write(round, second.token, second.code)).status,200);
+  assert.deepEqual(await quiz(), before);
 });

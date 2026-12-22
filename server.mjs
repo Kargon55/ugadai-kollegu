@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { randomInt, randomUUID } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pipeline } from 'node:stream';
 
@@ -34,8 +34,13 @@ function createSession() {
   throw new Error('Не удалось выделить код игры.');
 }
 
-function recordResult(data, session, file) {
+function storeSession(file, session) {
+  writeFileSync(file + '.tmp', JSON.stringify(session));
+  renameSync(file + '.tmp', file);
+  return true;
+}
 
+function recordResult(data, session, file) {
   const { kind, entries, total, finished, run } = data ?? {};
   if (typeof kind !== 'string' || !Object.hasOwn(defaults, kind) || typeof run !== 'string' ||
       !run || !Number.isInteger(total) || total < 1 || (kind === 'bingo' && total > 25) ||
@@ -46,15 +51,17 @@ function recordResult(data, session, file) {
         seen.has(item.number) || typeof item.title !== 'string') return false;
     seen.add(item.number);
   }
+  if (data.progress && typeof data.progress !== 'object') return false;
   const all = session.results;
   const previous = all[kind];
   // Возврат к предыдущему ответу не должен убирать уже показанные ответы.
-  if (previous?.run === run && (previous.finished || previous.entries.length > entries.length)) return true;
+  if (previous?.run === run && previous.finished) return true;
+  session.progress ??= {};
+  session.progress[kind] = finished ? null : data.progress ?? null;
+  if (previous?.run === run && previous.entries.length > entries.length) return storeSession(file, session);
   all[kind] = { run, total, finished, updatedAt: new Date().toISOString(),
     entries: entries.map(({number, title}) => ({number, title})) };
-  writeFileSync(file + '.tmp', JSON.stringify(session));
-  renameSync(file + '.tmp', file);
-  return true;
+  return storeSession(file, session);
 }
 
 function snapshot() {
@@ -142,9 +149,20 @@ const server = createServer(async (req, res) => {
     if (method === 'POST' && url === '/api/sessions' && headers['content-type'] === 'application/json') {
       return send(201, createSession());
     }
-    const code = /^\/api\/results\/(\d{6})$/.exec(url)?.[1];
+    const route = /^\/api\/(results|sessions)\/(\d{6})$/.exec(url);
+    const code = route?.[2];
     const sessionFile = code && join(dataDir, 'sessions', code + '.json');
     if (sessionFile && !existsSync(sessionFile)) return fail(404, 'Сессия не найдена.');
+    if (route?.[1] === 'sessions') {
+      const session = JSON.parse(readFileSync(sessionFile, 'utf8'));
+      if (headers['x-session-token'] !== session.token) return fail(403, 'Нужна ссылка управления.');
+      if (method === 'GET') return send(200, { progress: session.progress ?? {} });
+      if (method === 'DELETE') {
+        unlinkSync(sessionFile);
+        return send(200, { deleted: true });
+      }
+      return fail(405, 'Метод не поддерживается.');
+    }
     if (method === 'GET') {
       const asset = url === '/' || url === '/index.html' || /^\/results(?:\/\d{6})?\/?$/.test(url) ? '/quiz.html' : url;
       if (assets.has(asset) && existsSync(join(root, asset))) {
