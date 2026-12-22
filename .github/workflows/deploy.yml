@@ -1,0 +1,44 @@
+name: Deploy
+
+# Сайт https://ugadai.chimney-platform.pro сам забирает index.html из main примерно за 1-2 минуты после push.
+# Этот workflow проверяет файл и ждёт, пока сайт начнёт отдавать запушенный коммит (адрес /version).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Проверка index.html
+        run: |
+          set -euo pipefail
+          test -s index.html
+          grep -qi '<html' index.html
+          echo "index.html: $(du -h index.html | cut -f1)"
+
+      - name: Ожидание выката
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 48); do
+            v=$(curl -fsS --max-time 10 https://ugadai.chimney-platform.pro/version || true)
+            if [ "$v" = "$GITHUB_SHA" ]; then
+              echo "Выкачено: https://ugadai.chimney-platform.pro/ ($GITHUB_SHA)" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Сайт за 8 минут не перешёл на $GITHUB_SHA, сейчас отдаёт ${v:-нет ответа}" >&2
+          exit 1
