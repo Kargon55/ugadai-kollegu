@@ -16,4 +16,4 @@
 
 ## Автовыкат
 
-Каждый push в `main` сам попадает на https://ugadai.chimney-platform.pro/ примерно за 1-2 минуты. Workflow `Deploy` проверяет `index.html` и ждёт, пока сайт начнёт отдавать новый коммит: зелёная галочка значит, что обновление уже на сайте. Текущий коммит сайта — https://ugadai.chimney-platform.pro/version.
+Каждый push в `main` сам попадает на https://ugadai.chimney-platform.pro/ примерно за 1-2 минуты. Сайт запускает `server.mjs` (Node 24, данные на постоянном томе). Workflow `Deploy` гоняет `node --test` и ждёт, пока сайт начнёт отдавать новый коммит: зелёная галочка значит, что обновление уже на сайте. Текущий коммит сайта — https://ugadai.chimney-platform.pro/version.

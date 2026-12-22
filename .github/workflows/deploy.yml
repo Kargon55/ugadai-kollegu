@@ -1,7 +1,7 @@
 name: Deploy
 
-# Сайт https://ugadai.chimney-platform.pro сам забирает index.html из main примерно за 1-2 минуты после push.
-# Этот workflow проверяет файл и ждёт, пока сайт начнёт отдавать запушенный коммит (адрес /version).
+# Сайт https://ugadai.chimney-platform.pro сам забирает main и перезапускает server.mjs примерно за 1-2 минуты после push.
+# Этот workflow гоняет тесты (node --test) и ждёт, пока сайт начнёт отдавать запушенный коммит (адрес /version).
 
 on:
   push:
@@ -22,12 +22,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Проверка index.html
-        run: |
-          set -euo pipefail
-          test -s index.html
-          grep -qi '<html' index.html
-          echo "index.html: $(du -h index.html | cut -f1)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Тесты
+        run: node --test
 
       - name: Ожидание выката
         run: |
