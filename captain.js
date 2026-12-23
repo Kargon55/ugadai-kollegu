@@ -129,7 +129,7 @@ window.openCaptain = function openCaptain(root, code) {
     const value = data.value ?? null;
     // Опрос и смена фаз не должны сбрасывать ввод или закрывать клавиатуру.
     const key = data.published ? JSON.stringify([data.ranking,data.awards,data.review]) :
-      JSON.stringify([data.started,data.kind,data.turn,data.phase === 'waiting',playing,bingo && data.card,data.claimed,data.lotoDone]);
+      JSON.stringify([data.started,data.kind,data.turn,data.phase === 'rules',data.phase === 'waiting',playing,bingo && data.card,data.claimed,data.lotoDone]);
     const sameTurn = state && state.turn === data.turn && state.kind === data.kind;
     if (!sameTurn || draft === state.value) draft = value;
     state = data;
@@ -140,6 +140,11 @@ window.openCaptain = function openCaptain(root, code) {
       screen = key;
       view.replaceChildren();
       if (data.published) return finals(data);
+      if (data.phase === 'rules') {
+        add(view, 'h1', titles[data.kind]);
+        add(view, 'p', 'Правила на общем экране. Ждём старта раунда.');
+        return;
+      }
       if (!data.started) {
         add(view, 'h1', 'Вы в игре!');
         add(view, 'p', 'Ждём начала первого раунда.');

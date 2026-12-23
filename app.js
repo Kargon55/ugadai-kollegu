@@ -321,6 +321,7 @@ function showHall() {
   document.querySelectorAll('link[rel=stylesheet],link[rel=icon]').forEach(link => doc.head.append(link.cloneNode()));
   doc.body.className = 'audience';
   doc.body.innerHTML = '<main id="root" inert></main>';
+  doc.body.prepend(document.querySelector('body > svg').cloneNode(true));
   const view = doc.getElementById('root');
   function paint() {
     const source = root.querySelector('.stage,.bingo-play,.registration,.public-final');
@@ -626,7 +627,55 @@ async function launch(kind,start,skipLoto=false) {
   if(start) await command('start',{kind,revision:quiz.revision,skipLoto,continueGame:live.published,restart:!!live.rounds[kind]});
   else await command();
   screen='playing';
+  displayRound();
+}
+function roundRules() {
+  const {kind,points,extraSeconds,durations,timing}=live;
+  const loto=kind==='bingo';
+  const clue={
+    film:'В задаче Jira зашифрован сюжет фильма. Угадайте его название.',
+    photo:'Рассмотрите фрагмент фотографии. Кто из коллег на снимке?',
+    product:'Прочитайте отзыв пользователя. О каком ИТ-продукте он пишет?'
+  };
+  const lines=loto ? [
+    'Найдите песню на карточке 3 × 4 и нажмите «Отметить».',
+    extraSeconds ? 'Выбор можно менять во время песни и ещё '+extraSeconds+' с после неё.' : 'Изменить выбор можно только до конца фрагмента.',
+    'Собирайте линии до первого тотала — всех 12 клеток. За тотал начисляем бонус вместо двух последних линий.'
+  ] : [
+    clue[kind],
+    'Когда запустится таймер, введите или выберите ответ на телефоне и нажмите «Отправить».',
+    'У вас '+durations[kind]+' с. Можно передумать — засчитаем последний отправленный ответ.'
+  ];
+  const scores=loto
+    ? [['Каждая строка',points.row],['Каждый столбец',points.column],['Первый тотал',points.total]]
+    : [['Верный ответ',points[kind]],['Ошибка или пропуск',0]];
+  root.innerHTML=`<section class="stage rules">
+    <header class="bar"><button class="btn" id="leave">← В меню</button>
+      <strong>Раунд 0${number(kind)} · Правила</strong></header>
+    <article class="rules-card">
+      <div class="${kind}"><div class="art">${icon('star')}${icon(kind)}${icon('star')}</div></div>
+      <div><h1>${types[kind][0]}</h1>
+        ${lines.map(line=>`<p>${line}</p>`).join('')}
+        <div class="rules-scores">${scores.map(([label,n])=>`<span>${label} <b>+${n}</b></span>`).join('')}</div>
+      </div>
+    </article>
+    <nav><span>${loto?'':timing==='question'?'Разбор после каждого вопроса':'Разбор в конце раунда'}</span>
+      <button class="btn primary" id="next">${loto?'Открыть поле':'Показать первый вопрос'} →</button></nav>
+    </section>`;
+  $('leave').onclick=()=>guard(leaveGame);
+  $('next').onclick=()=>guard(async()=>{
+    await command('begin');
+    displayRound();
+  });
+}
+function displayRound() {
+  const {kind}=live;
+  clearInterval(timer);
+  board?.destroy();
+  board=null;
+  game=null;
   window.scrollTo(0,0);
+  if(live.phase==='rules') return roundRules();
   if(kind==='bingo') {
     board=runBingo({root,songs:live.songs,defaultDuration:live.durations.bingo,state:live,command,
       exit:()=>guard(leaveGame),finish:()=>guard(async()=>{await command('finish');menu();})});
@@ -658,6 +707,10 @@ async function poll() {
     if(page==='assessment' && ['published','ranking','groups','awards','history'].some(changed)) assessment();
     if(page==='playing') {
       if(live.done || live.kind!==before.kind) return menu();
+      if(live.phase==='rules' || before.phase==='rules') {
+        if(before.phase!==live.phase || before.turn!==live.turn) displayRound();
+        return;
+      }
       if(board) board.update(live);
       else if(before.turn!==live.turn || before.phase!==live.phase) renderQuestion();
       else updateClock();
@@ -795,10 +848,10 @@ function updateClock() {
 document.addEventListener('keydown',e=>{
   if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || $('dialog').open || screen==='editor' || e.target.closest('dialog')) return;
   if (e.code==='KeyF') fullscreen();
-  if (!game) return;
+  if (!game && !(screen==='playing' && live?.phase==='rules')) return;
   if (['ArrowRight','PageDown'].includes(e.key) || ([' ','Enter'].includes(e.key) && !e.target.closest('button'))) {
     e.preventDefault(); $('next').click();
-  } else if (['ArrowLeft','PageUp'].includes(e.key)) $('prev').click();
+  } else if (['ArrowLeft','PageUp'].includes(e.key)) $('prev')?.click();
   else if (e.key==='Escape') guard(leaveGame);
 });
 async function load() {

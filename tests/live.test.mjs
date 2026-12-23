@@ -23,7 +23,10 @@ function game(count = 10, songCount = 12) {
   const teams = Array.from({ length: count }, (_, i) => join('Команда ' + i));
   return {
     quiz, teams, join, state, command,
-    start: (kind, options) => command('start', { kind, revision: quiz.revision, ...options }),
+    start(kind, options) {
+      command('start', { kind, revision: quiz.revision, ...options });
+      return command('begin');
+    },
     results: () => publicResults(g),
     tick(ms) { now += ms; advance(g, now); return state(); },
     transfer: pin => play(g, { action: 'transfer', pin }, null, now),
@@ -31,6 +34,32 @@ function game(count = 10, songCount = 12) {
     submit: (t, value, turn = state().turn) => play(g, { action: 'submit', turn, value }, t.token, now)
   };
 }
+
+test('Правила ждут ведущего, скрывают задания и не расходуют время раунда', () => {
+  for (const [kind,phase] of Object.entries({photo:'waiting',product:'open',bingo:'idle'})) {
+    const {quiz,teams,command,view,tick,submit}=game(1);
+    const rules=command('start',{kind,revision:quiz.revision});
+    assert.equal(rules.phase,'rules');
+    quiz.points.row=100;
+    const later=tick(60000);
+    assert.equal(later.phase,'rules');
+    assert.equal(later.points.row,4);
+    assert.equal(later.deadline,undefined);
+    const phone=view(teams[0]);
+    assert.equal(phone.phase,'rules');
+    assert.equal(phone.card,undefined);
+    assert.equal(phone.choices,undefined);
+    assert.throws(()=>submit(teams[0],0));
+    assert.throws(()=>command('timer'));
+    assert.throws(()=>command('play',{number:1,duration:2}));
+    const first=command('begin');
+    assert.equal(first.phase,phase);
+    if(kind==='product') assert.equal(first.deadline-first.now,3000);
+    if(kind==='bingo') assert.equal(view(teams[0]).card.length,12);
+    assert.throws(()=>command('begin'));
+    assert.equal(command('start',{kind,restart:true}).phase,'rules');
+  }
+});
 
 test('Регистрация, ручной таймер, пропажа связи, перенос телефона и оценка группы', () => {
   const { join, start, view, submit, transfer, command, tick, results } = game(0, 11);
