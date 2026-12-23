@@ -24,10 +24,14 @@ button,input,select,textarea{font-family:inherit}
 #content .solution h1{font-size:clamp(40px,5vw,86px)}
 #portrait,#fragment{border-radius:8px}
 .bingo-play .bingo-board button{position:relative}
-.bingo-play .bingo-board .played::after{position:absolute;content:"✓";font-size:clamp(14px,1.7vw,26px);right:7%;top:9%}
+.bingo-play .bingo-board .played::after{
+  content:"✓";position:absolute;right:5%;top:6%;display:grid;place-items:center;
+  width:1.55em;aspect-ratio:1;border-radius:50%;background:var(--ink);color:white;
+  font:700 clamp(10px,1.35vmin,18px)/1 Arial,sans-serif;
+}
 .bingo-play .bingo-board button:disabled{opacity:.85}
 .bingo-play header h1::before{content:none}
-.bingo-play .bingo-board button:enabled:hover{background:#f7a707;color:#171510}
+.bingo-play .bingo-board button:enabled:hover{background:var(--tile);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 .quiz-editor .qe-tabs{gap:6px}
 .quiz-editor .qe-field{font-size:16px}
 .quiz-editor .qe-row:first-child:has(h1){position:sticky;top:0;padding-block:12px;z-index:3}
@@ -84,13 +88,6 @@ button,input,select,textarea{font-family:inherit}
 
 .lobby .brand .company{font-size:clamp(18px,1.55vw,27px);line-height:1.1;letter-spacing:-.03em}
 .company small{display:block;font-size:clamp(13px,1vw,18px);font-weight:500;letter-spacing:0;margin-top:4px}
-.stage nav #next{order:2}
-@media(min-width:880px){
- .stage nav::after,.audience .stage .bar::before,.bingo-play h1::after{
-  content:var(--store);display:block;font:700 14px/1.3 'Courier New',monospace;color:var(--dim);letter-spacing:0;
- }
- .bingo-play h1::after{text-align:center;margin-top:4px}
-}
 @media(max-width:790px){.lobby .bar{flex-wrap:wrap;padding-block:10px}}
 /* Снежная почта */
 :root {
@@ -136,7 +133,7 @@ button,input,select,textarea{font-family:inherit}
 }
 .lobby .deck {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(13px,1.25vw,23px);
-  flex:1;margin:0;
+  flex:1;margin:0 0 24px;
 }
 .lobby .tile {
   --stamp:#f6af20;
@@ -169,7 +166,6 @@ button,input,select,textarea{font-family:inherit}
 .lobby .bottom b {width:33px;height:29px;border-radius:3px;background:var(--accent)}
 .lobby .tile:hover,.lobby .tile:focus-visible {transform:translateY(-2px);border-color:var(--ink);box-shadow:0 3px 0 var(--ink)}
 .lobby .tile:hover .bottom b {background:var(--ink);color:white}
-.lobby footer {color:var(--dim);font:700 13px/1.2 'Courier New',monospace;padding:16px 0}
 .stage #clock,.stage .solution .tag,.results b {background:var(--accent);color:var(--ink);padding:5px 10px;display:inline-block;text-align:center}
 .stage #clock {justify-self:end}
 .stage #content h1[role=status] {color:#962c14}
@@ -200,7 +196,7 @@ button,input,select,textarea{font-family:inherit}
   .lobby .bar {flex-wrap:wrap;padding:12px 0}
   .lobby .brand {max-width:none}
   .lobby .tools {margin-left:auto}
-  .lobby .deck {gap:10px;padding:0 0 16px}
+  .lobby .deck {gap:10px;margin-bottom:16px}
   .lobby .tile {grid-template-columns:100%;grid-template-rows:auto auto auto 1fr auto;padding:12px;overflow-wrap:normal}
   .lobby .art {grid-row:2;width:min(100%,17vh,160px);margin:10px 0 0}
   .lobby .tile strong {font-size:clamp(16px,4.65vw,25px);margin-top:10px}
@@ -212,7 +208,6 @@ button,input,select,textarea{font-family:inherit}
   .lobby .welcome p {margin-top:6px}
   .lobby .bottom {font-size:14px;padding-top:7px}
   .lobby .bottom b {font-size:18px;width:26px;height:23px}
-  .lobby footer {display:none}
 }
 @media (max-width:500px) {
   .lobby,.stage {padding-inline:14px}
@@ -248,16 +243,17 @@ button,input,select,textarea{font-family:inherit}
 }
 .quiz-editor .qe-card{border-left:6px solid var(--accent)}
 .quiz-editor .qe-tabs [aria-pressed=true]{background:var(--accent)}
-.bingo-play .bingo-board button{font-family:'Courier New',monospace;border:2px dashed #92978c}
-.bingo-play .bingo-board button.played{background:var(--ink);color:#fffefa;border-color:var(--ink)}
-.bingo-play .bingo-board button:disabled{color:#71746d;background:#e7e6df}
+.bingo-play .bingo-board button{
+  --tile:#c2d9ff;
+  font-family:'Courier New',monospace;background:var(--tile);border:2px dashed #161b1a55;
+}
+.bingo-play .bingo-board button:is(:nth-child(5n+2),:nth-child(5n+4)){--tile:#a2e3d6}
+.bingo-play .bingo-board button:nth-child(5n+3){--tile:#ffe49b}
+.bingo-play .bingo-board button.played{--tile:var(--accent);background:var(--tile);color:var(--ink);border:2px solid #995500}
+.bingo-play .bingo-board button:disabled{color:#71746d;background:#e7e6df;border-color:#cccac2}
 .bingo-play .bingo-dial circle:first-child{stroke:#cccabe;stroke-dasharray:2 1}
 .bingo-play .bingo-dial [data-time],.session-list strong,.bingo-play [data-count]{font-family:'Courier New',monospace}
 .audience .waiting{color:var(--ink);background:var(--accent)}
 
-:root{--store:"СД ИТ  /  Кассы, склад и сайт"}
 .lobby .product .art svg:nth-child(2){display:none}
 .lobby .product .art::after{content:"";position:absolute;inset:12%;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20132%20132%22%3E%3Cg%20transform%3D%22rotate(-8%2066%2066)%22%20stroke%3D%22%23191e1c%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20fill%3D%22%23fffefa%22%20d%3D%22M18%2018h86v57H18z%22%2F%3E%3Cpath%20fill%3D%22%23191e1c%22%20d%3D%22M25%2025h72v42H25zM53%2076h17v12H53z%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23f7a707%22%20d%3D%22M46%2036%2035%2046l11%2010m27-20%2011%2010-11%2010M64%2033l-8%2027%22%2F%3E%3Cpath%20fill%3D%22%23f7a707%22%20d%3D%22M17%2087h87l10%2017v11H7v-11z%22%2F%3E%3Cpath%20d%3D%22M8%20104h105M24%2096h38%22%2F%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M80%2063h39v34l-6-4-7%204-7-4-7%204-6-4-6%204z%22%2F%3E%3Cpath%20d%3D%22M86%2070v15m6-15v15m5-15v15m8-15v15m7-15v15%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")}
-.lobby footer span:first-child{font-size:0}
-.lobby footer span:first-child::after{content:var(--store);font-size:14px}
-@media(min-width:880px){.audience .stage .bar::before{padding-left:10px;border-left:6px solid var(--accent)}}
