@@ -77,12 +77,17 @@ function snapshot() {
     quiz.durations = defaults;
     quiz.songs = [];
   }
+  quiz.answerTiming ??= {};
   return quiz;
 }
 
 const textFields = ['name', 'prompt', 'key', 'priority', 'heading', 'criteria', 'explanation', 'author'];
 function validQuiz(data) {
   if (!Array.isArray(data?.rounds) || !Array.isArray(data.songs) || data.songs.length > 25) return false;
+  const timing = data.answerTiming;
+  if (timing !== undefined && (!timing || typeof timing !== 'object' || Array.isArray(timing) ||
+      Object.entries(timing).some(([kind, mode]) =>
+        !['film', 'photo', 'product'].includes(kind) || !['round', 'question'].includes(mode)))) return false;
   for (const kind of Object.keys(defaults)) {
     const value = data.durations?.[kind];
     if (!Number.isInteger(value) || value < 1 || value > 3600) return false;
@@ -213,9 +218,11 @@ const server = createServer(async (req, res) => {
     }
     if (!validQuiz(data)) return fail(400, 'Проверьте задания, таймеры, фотографии и песни.');
     // Проверка версии и замена файла выполняются без переключения на другой запрос.
-    if (data.revision !== snapshot().revision) return fail(409, 'Презентация уже изменена.');
+    const current = snapshot();
+    if (data.revision !== current.revision) return fail(409, 'Презентация уже изменена.');
     const next = { revision: data.revision + 1, updatedAt: new Date().toISOString(),
-      rounds: data.rounds, songs: data.songs, durations: data.durations };
+      rounds: data.rounds, songs: data.songs, durations: data.durations,
+      answerTiming: data.answerTiming ?? current.answerTiming };
     writeFileSync(file + '.tmp', JSON.stringify(next, null, 2));
     renameSync(file + '.tmp', file);
     send(200, next);
