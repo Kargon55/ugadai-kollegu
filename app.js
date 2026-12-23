@@ -699,8 +699,16 @@ function renderQuestion() {
     }
     text('solution',q.name);
     if (kind === 'film') text('why',q.explanation);
+    if (game.timing === 'round' && (kind === 'film' || kind === 'product')) {
+      content.classList.add('recap');
+      const clue = document.createElement('div');
+      clue.id = 'clue';
+      content.prepend(clue);
+    }
   } else {
     content.innerHTML = `<h1>${types[kind][2]}</h1><div id="clue"></div><div id="choices"></div>`;
+  }
+  if ($('clue')) {
     if (kind === 'film') {
       $('clue').innerHTML = `<div class="ticket"><div class="issue"><span id="key"></span><span id="priority"></span></div>
         <h2 id="heading"></h2><strong>Описание</strong><p id="prompt"></p>
@@ -717,7 +725,7 @@ function renderQuestion() {
       text('stars','★'.repeat(q.rating)+'☆'.repeat(5-q.rating));
       text('prompt',q.prompt);
     }
-    if (q.answerMode === 'choices') q.choices.forEach((value,i)=>{
+    if (!answer && q.answerMode === 'choices') q.choices.forEach((value,i)=>{
       const label = document.createElement('div');
       const letter = document.createElement('b');
       letter.textContent = 'АБВГ'[i];
