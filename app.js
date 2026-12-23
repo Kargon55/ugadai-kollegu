@@ -424,7 +424,7 @@ function menu() {
         <span class="bottom"><span>${recall(kind) ? 'Продолжить' : questions(kind).length ? 'Начать' : 'Настроить'}</span>
         <b aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 15 15 3M3 3h12v12"/></svg></b></span>
       </button>`).join('')}</div>
-    <footer><span>СД ИТ</span><span>F · Полный экран</span></footer></section>`;
+    </section>`;
   $('session').onclick = showSession;
   $('project').onclick = showHall;
 
