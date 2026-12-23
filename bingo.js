@@ -14,7 +14,7 @@ window.runBingo = function runBingo({ root, songs, defaultDuration, progress, sa
   root.innerHTML = `
     <section class="bingo-play">
       <header><button type="button" class="btn" data-menu>← В меню</button>
-        <h1>Музыкальное <span>бинго</span></h1>
+        <h1>Караоке <span>лото</span></h1>
         <button type="button" class="btn" data-finish>Завершить игру</button></header>
       <div class="bingo-board" aria-label="Выберите номер песни"></div>
       <footer><span data-count></span><button type="button" class="btn" data-check>Сыгранные песни</button></footer>
@@ -80,9 +80,11 @@ window.runBingo = function runBingo({ root, songs, defaultDuration, progress, sa
     if (!player.open) player.showModal();
     find('[data-replay]').focus({ preventScroll: true });
     const track = audio = new Audio();
+    track.volume = 0;
     const start = Number(song.start) || 0;
     const duration = song.duration ?? defaultDuration;
     const end = start + duration;
+    let lastDisplay = Infinity;
     function displayTime(remaining, total) {
       const seconds = Math.ceil(remaining);
       time.textContent = [Math.floor(seconds / 60), seconds % 60].map(v => String(v).padStart(2, '0')).join(':');
@@ -100,10 +102,19 @@ window.runBingo = function runBingo({ root, songs, defaultDuration, progress, sa
     function checkEnd() {
       if (track !== audio) return;
       const until = Math.min(end, track.duration);
-      const remaining = until - Math.max(start, track.currentTime);
+      const position = Math.max(start, track.currentTime);
+      const remaining = until - position;
       if (remaining <= 0) return back();
-      displayTime(remaining, until - start);
-      timer = setTimeout(checkEnd, Math.min(100, remaining * 1000));
+      const total = until - start;
+      const fade = Math.min(1.5, total / 3);
+      const edge = Math.min(position - start, remaining);
+      track.volume = Math.min(1, edge / fade);
+      // Окно зала копирует поле при обновлении кольца. Громкость меняем чаще.
+      if (lastDisplay - remaining >= .095 || Math.ceil(lastDisplay) !== Math.ceil(remaining)) {
+        displayTime(remaining, total);
+        lastDisplay = remaining;
+      }
+      timer = setTimeout(checkEnd, Math.min(edge < fade ? 25 : 100, remaining * 1000));
     }
     track.onplaying = () => {
       if (track !== audio) return;

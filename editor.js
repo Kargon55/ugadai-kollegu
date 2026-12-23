@@ -1,5 +1,5 @@
 window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 'film' }) {
-  const tabs = { film: 'Фильмы', photo: 'Коллеги', product: 'ИТ-продукты', bingo: 'Бинго' };
+  const tabs = { film: 'Фильмы', photo: 'Коллеги', product: 'ИТ-продукты', bingo: 'Караоке лото' };
   let dirty = false, busy = false;
   let activeAudio, previewTimer;
 
@@ -329,7 +329,7 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
         }
       }
       top.append(button('Удалить', () => {
-        if (!confirm(music ? 'Удалить песню из бинго?' : 'Удалить вопрос?')) return;
+        if (!confirm(music ? 'Удалить песню из «Караоке лото»?' : 'Удалить вопрос?')) return;
         const target = music ? quiz.songs : quiz.rounds;
         target.splice(target.indexOf(item), 1);
         changed();

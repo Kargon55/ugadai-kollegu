@@ -49,6 +49,8 @@ function recordResult(data, session, file) {
   for (const item of entries) {
     if (!Number.isInteger(item?.number) || item.number < 1 || item.number > total ||
         seen.has(item.number) || typeof item.title !== 'string') return false;
+    if (item.questionImage !== undefined && (kind !== 'photo' || typeof item.questionImage !== 'string' ||
+        !media.test(item.questionImage) || !existsSync(imagePath(item.questionImage)))) return false;
     seen.add(item.number);
   }
   if (data.progress && typeof data.progress !== 'object') return false;
@@ -60,7 +62,7 @@ function recordResult(data, session, file) {
   session.progress[kind] = finished ? null : data.progress ?? null;
   if (previous?.run === run && previous.entries.length > entries.length) return storeSession(file, session);
   all[kind] = { run, total, finished, updatedAt: new Date().toISOString(),
-    entries: entries.map(({number, title}) => ({number, title})) };
+    entries: entries.map(({number, title, questionImage}) => ({number, title, questionImage})) };
   return storeSession(file, session);
 }
 
