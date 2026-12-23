@@ -232,7 +232,14 @@ test('Командная игра по HTTP сохраняет 10 одновре
   assert.equal((await get(host, {'X-Session-Token':other.token})).status,403);
   const teams=await Promise.all(Array.from({length:10},async (_,i)=>
     (await post(play,{action:'join',name:'Тест '+i})).json()));
-  const first=await (await post(host,{action:'start',kind:'film',revision:current.revision,skipLoto:true},owner)).json();
+  const intro=await (await post(host,{action:'start',kind:'film',revision:current.revision,skipLoto:true},owner)).json();
+  assert.equal(intro.phase,'rules');
+  assert.equal((await get(host,owner)).status,200);
+  const begin={action:'begin',turn:intro.turn};
+  assert.equal((await post(host,begin,{'X-Team-Token':teams[0].token})).status,403);
+  const first=await (await post(host,begin,owner)).json();
+  assert.equal(first.phase,'open');
+  assert.equal((await post(host,begin,owner)).status,409);
   assert.equal(first.teams.length,10);
   const transfers=await Promise.all(teams.map(async (team,i)=>{
     const headers={'X-Team-Token':team.token};

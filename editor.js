@@ -326,7 +326,7 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
     const items = music ? quiz.songs : quiz.rounds.filter(q => q.kind === tab);
     tools.replaceChildren();
     if (music) {
-      for (const [key, label] of [['row', 'За каждую горизонталь'], ['column', 'За каждую вертикаль'], ['total', 'За тотал']]) {
+      for (const [key, label] of [['row', 'За каждую горизонталь'], ['column', 'За каждую вертикаль'], ['total', 'За полную карточку']]) {
         tools.append(numberField(label + ', баллы', quiz.points[key], 0, Number.MAX_SAFE_INTEGER,
           value => { quiz.points[key] = value; }));
       }

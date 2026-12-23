@@ -36,8 +36,8 @@
 .cap-top h1 {font-size:clamp(26px,7vw,34px);margin:4px 0}
 .cap-top time:not(:empty) {padding:4px 8px;background:var(--accent);font:700 25px monospace}
 .captain .cap-phase {min-height:2.7em;margin:7px 0;font-size:15px}
-.cap-prizes {display:grid;grid-template-columns:1.2fr 1.1fr 1fr;gap:4px;margin-bottom:8px;font-size:clamp(13px,3.6vw,16px);text-align:center}
-.cap-prizes div {padding:5px 0;border-radius:5px;background:#ffe5a7}
+.cap-prizes {display:grid;grid-template-columns:1.15fr 1fr 1.3fr;gap:4px;margin-bottom:8px;font-size:clamp(13px,3.6vw,16px);text-align:center}
+.cap-prizes div {display:flex;flex-direction:column;justify-content:flex-end;padding:5px 0;border-radius:5px;background:#ffe5a7}
 .cap-prizes strong {display:block}
 .cap-prizes .cap-closed {background:#e2e3dc;color:#49514c}
 .audience .cap-prizes {width:min(94vw,1140px);font-size:clamp(16px,2.4vh,30px);gap:1vw;margin:0;color:var(--ink)}

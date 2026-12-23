@@ -19,7 +19,7 @@ function shuffle(values) {
   return result;
 }
 function createRound(quiz,kind,teams) {
-  const round = {kind,phase:'idle',turn:randomUUID(),number:1,answers:{},grades:{},closed:0,shown:0};
+  const round = {kind,phase:'rules',turn:randomUUID(),number:1,answers:{},grades:{},closed:0,shown:0};
   if (kind==='bingo') {
     check(quiz.songs.length>=12,'Для лото нужно минимум 12 песен.');
     round.order=shuffle(quiz.songs.map(s=>s.id));
@@ -216,11 +216,17 @@ function hostCommand(g,d,now,snapshot) {
     g.published=false;
     g.kind=d.kind;
     g.rounds[g.kind]=round;
-    if(g.kind!=='bingo') question(round,g.quiz,now);
     return;
   }
   check(r && !r.done && d.turn===r.turn,'Состояние игры изменилось. Обновите экран.');
   switch(d.action) {
+    case 'begin':
+      check(r.phase==='rules','Раунд уже запущен.');
+      if(r.kind==='bingo') {
+        r.phase='idle';
+        r.turn=randomUUID();
+      } else question(r,g.quiz,now);
+      break;
     case 'beat': if(r.phase==='open') r.beat=now; break;
     case 'pause': pause(r,now); break;
     case 'resume':
@@ -282,6 +288,10 @@ export function host(g,d,now,snapshot) {
     state.items=r?.items;
     state.songs=g.quiz.songs;
     state.durations=g.quiz.durations;
+    if(r.phase==='rules') {
+      state.points=g.quiz.points;
+      state.extraSeconds=g.quiz.extraSeconds;
+    }
     state.timing=g.quiz.answerTiming[g.kind]??'round';
   }
   return state;
@@ -323,6 +333,7 @@ export function play(g,d,token,now) {
   }
   const state={...base(g,now),name:t.name,pin:t.pin,value:r?.answers[r.number]?.[t.id]??null};
   if(g.published) return {...state,...report(g,t.id)};
+  if(r?.phase==='rules') return state;
   if(card) {
     state.claimed=r.awards.total.length ? awards : [];
     state.lotoDone=!!r.done;
