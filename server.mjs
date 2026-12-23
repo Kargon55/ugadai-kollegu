@@ -3,6 +3,8 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pipeline } from 'node:stream';
+import { prepareQuiz, validSettings } from './quiz-settings.mjs';
+import { advance, host as hostAction, play, publicResults } from './live.mjs';
 
 const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 3000);
@@ -16,6 +18,7 @@ const audioPath = url => join(dataDir, url + '.mp3');
 for (const dir of ['media', 'audio', 'sessions']) mkdirSync(join(dataDir, dir), { recursive: true });
 
 const assets = new Map([
+  ['/captain.js','text/javascript'], ['/captain.css','text/css'], ['/teams.css','text/css'], ['/qr.js','text/javascript'],
   ['/quiz.html', 'text/html'], ['/style.css', 'text/css'], ['/bingo.css', 'text/css'], ['/snow.css', 'text/css'],
   ['/editor.css', 'text/css'], ['/app.js', 'text/javascript'], ['/editor.js', 'text/javascript'],
   ['/bingo.js', 'text/javascript'], ['/examples.json', 'application/json'], ['/favicon.svg', 'image/svg+xml']
@@ -81,7 +84,7 @@ function snapshot() {
   }
   quiz.answerTiming ??= {};
   quiz.timerStart ??= {};
-  return quiz;
+  return prepareQuiz(quiz);
 }
 
 const textFields = ['name', 'prompt', 'key', 'priority', 'heading', 'criteria', 'explanation', 'author'];
@@ -159,10 +162,37 @@ const server = createServer(async (req, res) => {
     if (method === 'POST' && url === '/api/sessions' && headers['content-type'] === 'application/json') {
       return send(201, createSession());
     }
-    const route = /^\/api\/(results|sessions)\/(\d{6})$/.exec(url);
+    const route = /^\/api\/(results|sessions|play|host)\/(\d{6})$/.exec(url);
     const code = route?.[2];
     const sessionFile = code && join(dataDir, 'sessions', code + '.json');
     if (sessionFile && !existsSync(sessionFile)) return fail(404, 'Сессия не найдена.');
+    if (route?.[1] === 'host' || route?.[1] === 'play') {
+      let action = null;
+      if (method === 'POST') {
+        if (headers['content-type']?.split(';')[0] !== 'application/json') return fail(415,'Нужен JSON.');
+        let body = '';
+        req.setEncoding('utf8');
+        for await (const chunk of req) {
+          body += chunk;
+          if (body.length > 16384) return fail(413,'Слишком большой запрос.');
+        }
+        try { action = JSON.parse(body); } catch { return fail(400,'Некорректный запрос.'); }
+        if (typeof action?.action !== 'string') return fail(400,'Укажите действие.');
+      } else if (method !== 'GET') return fail(405,'Метод не поддерживается.');
+      // Читаем после получения всего запроса. До атомарной записи нет await.
+      if (!existsSync(sessionFile)) return fail(404,'Сессия удалена.');
+      const session = JSON.parse(readFileSync(sessionFile,'utf8'));
+      const isHost = route[1] === 'host';
+      if (isHost && headers['x-session-token'] !== session.token) return fail(403,'Нужна ссылка управления.');
+      const legacy = !session.live && Object.keys(session.results).length>0;
+      if (legacy && action) return fail(409,'Архивная сессия. Создайте новую игру.');
+      const g = session.live ??= {teams:[],rounds:{}};
+      const now = Date.now();
+      const changed = advance(g,now);
+      const result = isHost ? hostAction(g,action,now,snapshot) : play(g,action,headers['x-team-token'],now);
+      if (action || changed) storeSession(sessionFile,session);
+      return send(200,legacy ? {...result,legacy} : result);
+    }
     if (route?.[1] === 'sessions') {
       const session = JSON.parse(readFileSync(sessionFile, 'utf8'));
       if (headers['x-session-token'] !== session.token) return fail(403, 'Нужна ссылка управления.');
@@ -174,11 +204,14 @@ const server = createServer(async (req, res) => {
       return fail(405, 'Метод не поддерживается.');
     }
     if (method === 'GET') {
-      const asset = url === '/' || url === '/index.html' || /^\/results(?:\/\d{6})?\/?$/.test(url) ? '/quiz.html' : url;
+      const asset = url === '/' || url === '/index.html' || /^\/(?:results|join\/\d{6}|results\/\d{6})\/?$/.test(url) ? '/quiz.html' : url;
       if (assets.has(asset) && existsSync(join(root, asset))) {
         return send(200, readFileSync(join(root, asset)), assets.get(asset) + '; charset=utf-8');
       }
-      if (sessionFile) return send(200, JSON.parse(readFileSync(sessionFile, 'utf8')).results);
+      if (sessionFile) {
+        const session = JSON.parse(readFileSync(sessionFile, 'utf8'));
+        return send(200,session.live ? publicResults(session.live) : session.results);
+      }
       if (url === '/api/quiz') return send(200, snapshot());
       if (media.test(url) && existsSync(imagePath(url))) return send(200, readFileSync(imagePath(url)), 'image/jpeg');
       if (audio.test(url) && existsSync(audioPath(url))) return streamAudio(res, audioPath(url), headers.range);
@@ -218,21 +251,27 @@ const server = createServer(async (req, res) => {
     if (sessionFile) {
       const session = JSON.parse(readFileSync(sessionFile, 'utf8'));
       if (headers['x-session-token'] !== session.token) return fail(403, 'Эта сессия открыта только для просмотра.');
+      if (session.live) return fail(409,'Откройте актуальную версию игры.');
       if (!recordResult(data, session, sessionFile)) return fail(400, 'Некорректные результаты раунда.');
       return send(200, { saved: true });
     }
-    if (!validQuiz(data)) return fail(400, 'Проверьте задания, таймеры, фотографии и песни.');
     // Проверка версии и замена файла выполняются без переключения на другой запрос.
     const current = snapshot();
+    if (data && typeof data==='object') {
+      if (data.points===undefined) data.points=current.points;
+      if (data.extraSeconds===undefined) data.extraSeconds=current.extraSeconds;
+    }
+    if (!validQuiz(data) || !validSettings(prepareQuiz(data))) return fail(400, 'Проверьте задания, варианты, баллы и таймеры.');
     if (data.revision !== current.revision) return fail(409, 'Презентация уже изменена.');
     const next = { revision: data.revision + 1, updatedAt: new Date().toISOString(),
-      rounds: data.rounds, songs: data.songs, durations: data.durations,
+      rounds: data.rounds, songs: data.songs, durations: data.durations, points:data.points, extraSeconds:data.extraSeconds,
       answerTiming: data.answerTiming ?? current.answerTiming,
       timerStart: data.timerStart ?? current.timerStart };
     writeFileSync(file + '.tmp', JSON.stringify(next, null, 2));
     renameSync(file + '.tmp', file);
     send(200, next);
   } catch (error) {
+    if (error.status) return fail(error.status,error.message);
     console.error(error.message);
     fail(500, 'Ошибка локального хранилища. Проверьте папку данных.');
   }

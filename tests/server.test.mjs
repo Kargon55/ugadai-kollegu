@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 async function start(t, old) {
   const root = mkdtempSync(join(tmpdir(), 'quiz-test-'));
   const dir = join(root, 'storage');
-  copyFileSync(new URL('../server.mjs', import.meta.url), join(root, 'server.mjs'));
+  for (const file of ['server.mjs','quiz-settings.mjs','live.mjs']) copyFileSync(new URL('../'+file, import.meta.url), join(root,file));
   writeFileSync(join(root, 'quiz.html'), '<p>Quiz</p>');
   copyFileSync(new URL('../examples.json', import.meta.url), join(root, 'examples.json'));
   const child = spawn(process.execPath, ['server.mjs'], { cwd: root,
@@ -168,6 +168,8 @@ test('results are separate from quiz data and survive completion until the round
   assert.equal((await write({ ...round, entries: [] }, second.token, second.code)).status, 200);
   assert.deepEqual((await read(second.code)).bingo.entries, []);
   assert.deepEqual((await read()).bingo.entries, [song]);
+  assert.equal((await upload('/api/play/'+first.code,'application/json',JSON.stringify({action:'join',name:'А'}))).status,409);
+  assert.deepEqual((await read()).bingo.entries, [song]);
   assert.ok(!JSON.stringify(await read()).includes(first.token));
   assert.equal((await write({ ...round, entries: [song, song] })).status, 400);
   assert.equal((await write({ ...round, kind: 'other' })).status, 400);
@@ -204,4 +206,46 @@ test('results are separate from quiz data and survive completion until the round
   assert.equal((await write(round)).status,404);
   assert.equal((await write(round, second.token, second.code)).status,200);
   assert.deepEqual(await quiz(), before);
+});
+
+test('Командная игра по HTTP сохраняет 10 одновременных ответов и изолирует сессии', async t => {
+  const { base, get, quiz, put } = await start(t);
+  const post = (url, body, headers) => fetch(base+url, {
+    method:'POST', headers:{'Content-Type':'application/json', ...headers}, body:JSON.stringify(body)
+  });
+  const create = async () => (await post('/api/sessions', {})).json();
+  const {code, token} = await create();
+  const other = await create();
+  const host = '/api/host/'+code, play = '/api/play/'+code;
+  const owner = {'X-Session-Token':token};
+  const data = await quiz();
+  data.points.film=7;
+  data.extraSeconds=8;
+  assert.ok((await put(data)).ok);
+  const old = await quiz();
+  delete old.points;
+  delete old.extraSeconds;
+  assert.ok((await put(old)).ok);
+  const current = await quiz();
+  assert.equal(current.points.film,7);
+  assert.equal(current.extraSeconds,8);
+  assert.equal((await get(host, {'X-Session-Token':other.token})).status,403);
+  const teams=await Promise.all(Array.from({length:10},async (_,i)=>
+    (await post(play,{action:'join',name:'Тест '+i})).json()));
+  const first=await (await post(host,{action:'start',kind:'film',revision:current.revision,skipLoto:true},owner)).json();
+  assert.equal(first.teams.length,10);
+  const transfers=await Promise.all(teams.map(async (team,i)=>{
+    const headers={'X-Team-Token':team.token};
+    const res=await post(play,{action:'submit',turn:first.turn,value:'Ответ '+i},headers);
+    assert.ok(res.ok);
+    const state=await res.json();
+    assert.equal(state.value,'Ответ '+i);
+    for(const key of ['items','groups','ranking','teams','awards','correct']) assert.equal(key in state,false);
+    return headers;
+  }));
+  assert.equal((await (await get(host,owner)).json()).count,10);
+  assert.equal((await get('/api/play/'+other.code,transfers[0])).status,403);
+  assert.deepEqual(await (await get('/api/results/'+code)).json(),{published:false});
+  assert.equal((await fetch(base+'/api/sessions/'+code,{method:'DELETE',headers:owner})).status,200);
+  assert.equal((await get(play,transfers[0])).status,404);
 });

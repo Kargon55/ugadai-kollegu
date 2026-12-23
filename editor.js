@@ -26,12 +26,29 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
   const navigation = element('div', 'qe-row qe-tabs');
   const tools = element('div', 'qe-row qe-tools');
   const list = element('div', 'qe-list');
-  const saveButton = button('Сохранить', () => run('Сохраняем…', async () => {
-    await save();
-    dirty = false;
-    saveButton.disabled = true;
-    message('Изменения сохранены');
-  }), 'btn primary');
+  const saveButton = button('Сохранить', () => {
+    const invalid = quiz.rounds.find(q => q.answerMode === 'choices' &&
+      (!Number.isInteger(q.correct) || q.choices.some(value => !value.trim())));
+    if (invalid) {
+      tab = invalid.kind;
+      render();
+      const index = quiz.rounds.filter(q => q.kind === tab).indexOf(invalid);
+      const empty = invalid.choices.findIndex(value => !value.trim());
+      const prompt = empty >= 0 ? 'Заполните все четыре варианта.' : 'Отметьте правильный вариант.';
+      message(tabs[tab] + ' · Вопрос ' + (index + 1) + '. ' + prompt, true);
+      const group = list.children[index].querySelector('.qe-choices');
+      group.querySelector('.qe-notice').prepend(prompt + ' ');
+      const fields = group.querySelectorAll('.qe-field input');
+      (fields[empty] || group.querySelector('input[type=radio]')).focus();
+      return;
+    }
+    return run('Сохраняем…', async () => {
+      await save();
+      dirty = false;
+      saveButton.disabled = true;
+      message('Изменения сохранены');
+    });
+  }, 'btn primary');
   saveButton.disabled = true;
 
   function message(text, error = false) {
@@ -162,26 +179,60 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
   }
   function questionFields(card, item) {
     const pair = element('div', 'qe-pair');
+    const answer = textField(item, 'name', { film: 'Фильм', photo: 'Имя коллеги', product: 'Название ИТ-продукта' }[tab]);
     if (tab === 'film') {
       pair.append(textField(item, 'key', 'Ключ Jira'), textField(item, 'priority', 'Приоритет'));
       card.append(pair, textField(item, 'heading', 'Заголовок'), textField(item, 'prompt', 'Описание задачи', 5),
-        textField(item, 'criteria', 'Критерии приёмки (необязательно)', 2), textField(item, 'name', 'Фильм'),
+        textField(item, 'criteria', 'Критерии приёмки (необязательно)', 2), answer,
         textField(item, 'explanation', 'Разбор подсказок', 3));
     } else if (tab === 'photo') {
       pair.append(photoSlot(item, 'questionImage', 'Фрагмент'), photoSlot(item, 'answerImage', 'Полное фото'));
-      card.append(pair, textField(item, 'name', 'Имя коллеги'));
+      card.append(pair, answer);
     } else {
       pair.append(textField(item, 'author', 'Имя пользователя'), selectField('Оценка', item.rating,
         { 1: '★', 2: '★★', 3: '★★★', 4: '★★★★', 5: '★★★★★' }, v => item.rating = Number(v)));
-      card.append(pair, textField(item, 'prompt', 'Отзыв', 5), textField(item, 'name', 'Название ИТ-продукта'));
+      card.append(pair, textField(item, 'prompt', 'Отзыв', 5), answer);
     }
     item.choices ??= ['', '', '', ''];
-    const choices = element('div', 'qe-pair');
-    choices.hidden = item.answerMode !== 'choices';
-    item.choices.forEach((_, i) => choices.append(textField(item.choices, i, 'Вариант ' + 'АБВГ'[i], 0, 120)));
+    const choices = element('fieldset', 'qe-choices');
+    choices.append(element('legend', '', 'Отметьте правильный вариант'));
+    const notice = element('div', 'qe-notice');
+    notice.setAttribute('role', 'status');
+    function syncChoices() {
+      answer.hidden = item.answerMode === 'choices';
+      choices.hidden = !answer.hidden;
+      if (choices.hidden) return;
+      const values = item.choices.map(value => value.trim().toLowerCase().replaceAll('ё', 'е').replace(/\s+/gu, ' '));
+      const duplicates = [];
+      choices.querySelectorAll('.qe-field').forEach((label, i) => {
+        const duplicate = !!values[i] && values.indexOf(values[i]) !== values.lastIndexOf(values[i]);
+        label.classList.toggle('qe-duplicate', duplicate);
+        if (duplicate) duplicates.push('АБВГ'[i]);
+      });
+      if (Number.isInteger(item.correct)) {
+        item.name = item.choices[item.correct];
+        answer.querySelector('input').value = item.name;
+      }
+      const notes = [];
+      if (!Number.isInteger(item.correct) && item.name) notes.push('Прежний ответ — ' + item.name + '. Выберите вариант.');
+      if (duplicates.length) notes.push('Похожие варианты (' + duplicates.join(', ') + '). Засчитается только отмеченный.');
+      notice.textContent = notes.join(' ');
+    }
+    item.choices.forEach((_, i) => {
+      const row = element('div', 'qe-option');
+      const radio = element('input');
+      Object.assign(radio, { type: 'radio', name: 'correct-' + item.id, checked: item.correct === i });
+      radio.setAttribute('aria-label', 'Правильный вариант ' + 'АБВГ'[i]);
+      radio.onchange = () => { item.correct = i; syncChoices(); changed(); };
+      row.append(radio, textField(item.choices, i, 'Вариант ' + 'АБВГ'[i], 0, 120));
+      choices.append(row);
+    });
+    choices.append(notice);
+    choices.addEventListener('input', syncChoices);
+    syncChoices();
     card.append(selectField('Формат ответа', item.answerMode, { free: 'Свободный ответ', choices: '4 варианта' }, v => {
       item.answerMode = v;
-      choices.hidden = v !== 'choices';
+      syncChoices();
     }), choices);
   }
 
@@ -275,11 +326,19 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
     const items = music ? quiz.songs : quiz.rounds.filter(q => q.kind === tab);
     tools.replaceChildren();
     if (music) {
+      for (const [key, label] of [['row', 'За горизонталь'], ['column', 'За вертикаль'], ['total', 'За тотал']]) {
+        tools.append(numberField(label + ', баллы', quiz.points[key], 0, Number.MAX_SAFE_INTEGER,
+          value => { quiz.points[key] = value; }));
+      }
+      tools.append(numberField('После песни, сек.', quiz.extraSeconds, 0, 3600,
+        value => { quiz.extraSeconds = value; }));
       tools.append(element('span', '', items.length + ' / 25 песен'));
       if (items.length < 25) tools.append(filePicker('＋ Загрузить MP3', '.mp3,audio/mpeg', addSongs, true));
     } else {
       tools.append(numberField('Таймер, сек.', quiz.durations[tab], 1, 3600,
         value => { quiz.durations[tab] = value; }));
+      tools.append(numberField('Баллы за верный ответ', quiz.points[tab], 0, Number.MAX_SAFE_INTEGER,
+        value => { quiz.points[tab] = value; }));
       tools.append(selectField('Запуск таймера', quiz.timerStart?.[tab] ?? 'auto',
         { auto: 'Автоматически', manual: 'По кнопке ведущего' },
         value => { (quiz.timerStart ??= {})[tab] = value; }));
