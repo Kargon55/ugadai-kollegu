@@ -446,7 +446,9 @@ async function choose(kind) {
       sound ??= new AudioContext();
       sound.resume().catch(()=>{});
     }
-    game = {items,kind,save,finish,index:state?.index ?? 0,answer:state?.review ?? false};
+    // Начатый раунд сохраняет порядок показа, даже если настройки поменяли.
+    const timing = (state ? state.timing : quiz.answerTiming?.[kind]) ?? 'round';
+    game = {items,kind,save,finish,timing,index:state?.index ?? 0,answer:state?.review ?? false};
     scene(state?.left);
   };
   if (progress) ask(types[kind][0],kind === 'bingo' ? `Сыграно ${progress.played.length} из ${items.length}` :
@@ -463,8 +465,8 @@ function beep() {
   tone.start(t); tone.stop(t+.46);
 }
 function persist() {
-  const {index,answer,left} = game;
-  game.save({index,review:answer,left});
+  const {index,answer,left,timing} = game;
+  game.save({index,review:answer,left,timing});
 }
 function countdown(left) {
   const end = Date.now()+left*1000;
@@ -491,9 +493,11 @@ function scene(left) {
   const {kind,index,answer,items} = game;
   const q = items[index];
   const last = index + 1 === items.length;
-  const nextLabel = answer
-    ? (last ? 'Завершить раунд' : 'Следующий ответ')
-    : (last ? 'Показать ответы' : 'Следующий вопрос');
+  let nextLabel;
+  if (answer && last) nextLabel = 'Завершить раунд';
+  else if (game.timing === 'question') nextLabel = answer ? 'Следующий вопрос' : 'Показать ответ';
+  else if (answer) nextLabel = 'Следующий ответ';
+  else nextLabel = last ? 'Показать ответы' : 'Следующий вопрос';
   root.innerHTML = `<section class="stage">
     <header class="bar"><button class="btn" id="leave">← В меню</button>
     <strong>${types[kind][0]} · ${answer ? 'Ответ' : 'Вопрос'} ${index+1} / ${items.length}</strong><span id="clock"></span></header>
@@ -542,7 +546,11 @@ function scene(left) {
   window.scrollTo(0,0);
 }
 function next() {
-  if (game.index + 1 < game.items.length) game.index++;
+  if (game.timing === 'question') {
+    if (game.answer && game.index + 1 === game.items.length) return game.finish();
+    if (game.answer) game.index++;
+    game.answer = !game.answer;
+  } else if (game.index + 1 < game.items.length) game.index++;
   else if (game.answer) return game.finish();
   else {
     game.answer = true;
@@ -551,7 +559,11 @@ function next() {
   scene();
 }
 function previous() {
-  if (game.index > 0) game.index--;
+  if (game.timing === 'question') {
+    if (!game.answer && !game.index) return;
+    if (!game.answer) game.index--;
+    game.answer = !game.answer;
+  } else if (game.index > 0) game.index--;
   else if (game.answer) {
     game.answer = false;
     game.index = game.items.length - 1;

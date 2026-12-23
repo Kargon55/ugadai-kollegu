@@ -74,6 +74,22 @@ test('new quiz defaults, validation, static allowlist and HTTPS origin', async t
   ]) assert.equal((await put({ ...data, ...patch })).status, 400);
 });
 
+test('answer timing is optional, independent for each question round and preserved by older clients', async t => {
+  const { quiz, put } = await start(t);
+  const data = await quiz();
+  assert.deepEqual(data.answerTiming, {});
+  for (const answerTiming of [null, [], 'round', { bingo: 'question' }, { film: 'auto' }]) {
+    assert.equal((await put({ ...data, answerTiming })).status, 400);
+  }
+  const answerTiming = { film: 'question', photo: 'round', product: 'question' };
+  assert.equal((await put({ ...data, answerTiming })).status, 200);
+  const saved = await quiz();
+  assert.deepEqual(saved.answerTiming, answerTiming);
+  delete saved.answerTiming;
+  assert.equal((await put(saved)).status, 200);
+  assert.deepEqual((await quiz()).answerTiming, answerTiming);
+});
+
 test('MP3 upload, partial delivery and bingo limits', async t => {
   const { quiz, upload, get, put } = await start(t);
   const mp3 = Buffer.alloc(417);

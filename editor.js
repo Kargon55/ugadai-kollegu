@@ -280,6 +280,9 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
     } else {
       tools.append(numberField('Таймер, сек.', quiz.durations[tab], 1, 3600,
         value => { quiz.durations[tab] = value; }));
+      tools.append(selectField('Когда показывать ответы', quiz.answerTiming?.[tab] ?? 'round',
+        { round: 'В конце раунда', question: 'После каждого вопроса' },
+        value => { (quiz.answerTiming ??= {})[tab] = value; }));
       tools.append(button('＋ Добавить вопрос', () => {
         quiz.rounds.push({ id: id(), kind: tab, name: '', answerMode: 'free', choices: ['', '', '', ''],
           questionImage: '', answerImage: '', prompt: '', key: '', priority: '', heading: '', criteria: '',
