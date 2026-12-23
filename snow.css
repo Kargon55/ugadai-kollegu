@@ -38,6 +38,11 @@ button,input,select,textarea{font-family:inherit}
 .quiz-editor input,.quiz-editor textarea{scroll-margin:140px}
 .results section{border:0;border-radius:8px;padding:20px}
 .results li{font-size:19px}
+.results li img{width:clamp(72px,24vw,140px);height:clamp(64px,18vw,104px);flex:none;object-fit:contain}
+.solution #solution + img{max-width:min(100%,36vw);max-height:24dvh;border-radius:6px}
+@media(max-width:620px){
+ .solution #solution + img{max-width:65vw;max-height:14dvh}
+}
 .results li:first-child{font-weight:bold}
 .results small{font-size:15px}
 .results a{display:inline-block;padding:12px 0}

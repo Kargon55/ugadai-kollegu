@@ -14,7 +14,7 @@ window.runBingo = function runBingo({ root, songs, defaultDuration, progress, sa
   root.innerHTML = `
     <section class="bingo-play">
       <header><button type="button" class="btn" data-menu>← В меню</button>
-        <h1>Музыкальное <span>бинго</span></h1>
+        <h1>Караоке <span>лото</span></h1>
         <button type="button" class="btn" data-finish>Завершить игру</button></header>
       <div class="bingo-board" aria-label="Выберите номер песни"></div>
       <footer><span data-count></span><button type="button" class="btn" data-check>Сыгранные песни</button></footer>

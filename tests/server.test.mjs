@@ -142,7 +142,7 @@ test('MP3 upload, partial delivery and bingo limits', async t => {
 });
 
 test('results are separate from quiz data and survive completion until the round restarts', async t => {
-  const { base, get, quiz } = await start(t);
+  const { base, get, quiz, upload } = await start(t);
   const create = async () => (await fetch(base + '/api/sessions', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }
   })).json();
@@ -179,6 +179,14 @@ test('results are separate from quiz data and survive completion until the round
   await write({ ...round, run: 'second', entries: [] });
   assert.deepEqual((await read()).bingo.entries, []);
   assert.equal((await read()).film.entries[0].title, 'Фильм');
+  const { url } = await (await upload('/api/images', 'image/jpeg', Buffer.from([255,216,255,217]))).json();
+  const person = { number: 1, title: 'Мария', questionImage: url };
+  const photo = { ...round, kind: 'photo', entries: [person] };
+  assert.equal((await write({ ...photo, entries: [{ ...person, questionImage: '/api/quiz' }] })).status, 400);
+  assert.equal((await write({ ...photo, kind: 'film' })).status, 400);
+  assert.equal((await write(photo)).status, 200);
+  assert.deepEqual((await read()).photo.entries, [person]);
+  assert.equal((await read(second.code)).photo, undefined);
   assert.deepEqual(await quiz(), before);
   const manage = (method, token) => fetch(base + '/api/sessions/' + first.code, {
     method, headers: { 'X-Session-Token':token }

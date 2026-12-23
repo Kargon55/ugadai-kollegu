@@ -5,7 +5,7 @@ const types = {
   film: ['Угадай фильм', 'Задачи из Jira', 'Какой это фильм?'],
   photo: ['Угадай коллегу', 'Фрагменты фото', 'Кто это?'],
   product: ['Угадай продукт', 'Отзывы пользователей', 'Что за ИТ-продукт?'],
-  bingo: ['Музыкальное бинго', 'Поле 5 × 5']
+  bingo: ['Караоке лото', 'Поле 5 × 5']
 };
 const questions = kind => kind === 'bingo' ? quiz.songs : quiz.rounds.filter(r => r.kind === kind);
 let quiz, sound, timer, screen = 'menu', game;
@@ -339,17 +339,24 @@ function resultsPage(code) {
         const sections = ['bingo','film','photo','product'].map(kind=>{
           const result = data[kind];
           const section = document.createElement('section');
-          section.innerHTML = `<h2>${kind==='bingo'?'Сыгранные песни':types[kind][0]}</h2><small></small><ol></ol>`;
+          section.innerHTML = `<h2>${kind==='bingo'?'Караоке лото · Сыгранные песни':types[kind][0]}</h2><small></small><ol></ol>`;
           section.querySelector('small').textContent = result
             ? `${result.entries.length} из ${result.total} · ${result.finished?'Раунд завершён':'В игре'} · ${new Date(result.updatedAt).toLocaleString('ru-RU')}`
             : 'Раунд ещё не начинался';
           const list = section.querySelector('ol');
           const entries = result?.entries ?? [];
-          for (const {number,title} of kind==='bingo' ? entries.slice().reverse() : entries) {
+          for (const {number,title,questionImage} of kind==='bingo' ? entries.slice().reverse() : entries) {
             const row = document.createElement('li');
             const badge = document.createElement('b');
             badge.textContent = '№'+number;
-            row.append(badge,title);
+            row.append(badge);
+            if (kind === 'photo' && questionImage) {
+              const fragment = new Image();
+              fragment.alt = 'Фрагмент из вопроса №' + number;
+              fragment.src = questionImage;
+              row.append(fragment);
+            }
+            row.append(title);
             list.append(row);
           }
           return section;
@@ -471,7 +478,9 @@ async function choose(kind) {
           number, title:items.find(song=>song.id===value.order[number-1]).title || 'Без названия'
         }));
       } else if (value.review && value.index >= entries.length) {
-        entries = items.slice(0,value.index+1).map((q,i)=>({ number:i+1,title:q.name }));
+        entries = items.slice(0,value.index+1).map((q,i)=>({
+          number:i+1, title:q.name, questionImage:kind === 'photo' ? q.questionImage : undefined
+        }));
       }
       publish(value);
     };
@@ -550,7 +559,13 @@ function scene(left) {
   if (answer) {
     content.innerHTML = `<div class="solution">${kind==='photo'?'<img id="portrait" alt="Фото коллеги">':''}
       <div><div class="tag">Правильный ответ</div><h1 id="solution"></h1><p id="why"></p></div></div>`;
-    if (kind === 'photo') $('portrait').src = q.answerImage;
+    if (kind === 'photo') {
+      $('portrait').src = q.answerImage;
+      const fragment = new Image();
+      fragment.alt = 'Фрагмент из вопроса';
+      fragment.src = q.questionImage;
+      $('solution').after(fragment);
+    }
     text('solution',q.name);
     if (kind === 'film') text('why',q.explanation);
     persist();
