@@ -339,7 +339,17 @@ function showHall() {
     }
     view.replaceChildren(copy);
   }
-  const observer = new MutationObserver(paint);
+  const observer = new MutationObserver(changes => {
+    const clock = $('clock');
+    if (clock && changes.every(change => change.target === clock && change.type === 'childList')) {
+      const hallClock = view.querySelector('#clock');
+      if (hallClock) {
+        hallClock.textContent = clock.textContent;
+        return;
+      }
+    }
+    paint();
+  });
   observer.observe(root, { subtree:true, childList:true, attributes:true, attributeFilter:['open','style','class'] });
   hall.addEventListener('pagehide', () => {
     observer.disconnect();
