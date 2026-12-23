@@ -84,7 +84,8 @@ window.openCaptain = function openCaptain(root, code) {
     add(view, 'p', '1 — фильмы · 2 — коллеги · 3 — продукты · 4 — лото');
     add(view, 'h2', 'Караоке лото');
     for (const [key,label] of Object.entries(labels)) {
-      const line = add(view, 'p', label + ' — ');
+      const title = key==='total' && data.bestCount ? 'Максимум · '+data.bestCount+' из 12' : label;
+      const line = add(view, 'p', title + ' — ');
       add(line, 'strong', data.awards[key].join(', ') || 'Нет победителей');
     }
     if (data.review.length) add(view, 'h2', 'Ответы вашей команды');

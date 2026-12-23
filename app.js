@@ -478,7 +478,8 @@ function standings(data) {
   }
   view.append(table);
   const prizes=element('div','','prizes');
-  for(const [key,label] of Object.entries({row:'Горизонталь',column:'Вертикаль',total:'Тотал'})) {
+  const total=data.bestCount ? 'Максимум · '+data.bestCount+' из 12' : 'Тотал';
+  for(const [key,label] of Object.entries({row:'Горизонталь',column:'Вертикаль',total})) {
     const box=element('div','');
     box.append(element('strong',label),element('p',data.awards[key].join(', ')||'—'));
     prizes.append(box);

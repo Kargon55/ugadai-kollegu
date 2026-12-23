@@ -136,6 +136,39 @@ test('Лото раздаёт карточки 3×4, складывает наг
   }
 });
 
+test('Без тотала все лидеры получают полную награду только при завершении лото', () => {
+  const {start, teams, view, submit, command, tick, results} = game(3);
+  const {songs, order} = start('bingo');
+  for (const [number, players] of [[1,teams], [2,teams.slice(0,2)]]) {
+    command('play',{number,duration:2});
+    const title = songs.find(s=>s.id===order[number-1]).title;
+    for (const team of players) submit(team,view(team).card.indexOf(title));
+    assert.deepEqual(tick(6000).awards.total,[]);
+  }
+  const finished = command('finish');
+  assert.equal(finished.bestCount,2);
+  assert.deepEqual(finished.awards.total,teams.slice(0,2).map(t=>t.name));
+  assert.deepEqual(finished.ranking.map(t=>t.bingo),[6,6,0]);
+  assert.equal(view(teams[0]).bestCount,undefined);
+  assert.deepEqual(results(),{published:false});
+  command('publish');
+  assert.equal(results().bestCount,2);
+  assert.deepEqual(view(teams[2]).awards,finished.awards);
+});
+
+test('Один лидер получает награду за максимум, при перезапуске она сбрасывается', () => {
+  const {start,teams,view,submit,command,tick} = game(2);
+  const {songs,order} = start('bingo');
+  command('play',{number:1,duration:2});
+  submit(teams[1],view(teams[1]).card.indexOf(songs.find(s=>s.id===order[0]).title));
+  tick(6000);
+  assert.deepEqual(command('finish').awards.total,[teams[1].name]);
+  const reset = start('bingo',{restart:true});
+  assert.equal(reset.bestCount,undefined);
+  assert.deepEqual(reset.ranking.map(t=>t.bingo),[0,0]);
+  assert.deepEqual(command('finish').awards.total,[]);
+});
+
 test('Пауза во время трека и после, снятие и ошибка отметки, запрет повторного зачёта', () => {
   const { start, teams: [a, b], view, submit, command, tick } = game(2);
   const { songs, order } = start('bingo');

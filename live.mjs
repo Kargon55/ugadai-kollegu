@@ -160,7 +160,8 @@ function report(g,id) {
     return row;
   }).sort((a,b)=>b.total-a.total);
   ranking.forEach((v,i)=>{v.rank=i&&ranking[i-1].total===v.total?ranking[i-1].rank:i+1});
-  return {ranking,review,awards:g.rounds.bingo?.awards??{row:[],column:[],total:[]}};
+  return {ranking,review,bestCount:g.rounds.bingo?.bestCount,
+    awards:g.rounds.bingo?.awards??{row:[],column:[],total:[]}};
 }
 function history(g) {
   const entries={};
@@ -242,6 +243,13 @@ function hostCommand(g,d,now,snapshot) {
     }
     case 'finish':
       check(g.kind==='bingo' && ['idle','closed'].includes(r.phase),'Дождитесь окончания приёма отметок.');
+      if(!r.awards.total.length) {
+        const best=Math.max(...g.teams.map(t=>r.cards[t.id].marked.length));
+        if(best>0) {
+          r.bestCount=best;
+          r.awards.total=g.teams.filter(t=>r.cards[t.id].marked.length===best).map(t=>t.name);
+        }
+      }
       r.done=true;
       r.phase='idle';
       break;
@@ -267,7 +275,9 @@ export function host(g,d,now,snapshot) {
   if(g.quiz){
     state.history=history(g);
     state.groups=groupsFor(g);
-    state.ranking=report(g).ranking;
+    const {ranking,bestCount}=report(g);
+    state.ranking=ranking;
+    state.bestCount=bestCount;
     state.items=r?.items;
     state.songs=g.quiz.songs;
     state.durations=g.quiz.durations;
