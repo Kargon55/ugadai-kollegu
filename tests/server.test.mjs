@@ -90,6 +90,22 @@ test('answer timing is optional, independent for each question round and preserv
   assert.deepEqual((await quiz()).answerTiming, answerTiming);
 });
 
+test('timer start is optional, per round and preserved by older clients', async t => {
+  const { quiz, put } = await start(t);
+  const data = await quiz();
+  assert.deepEqual(data.timerStart, {});
+  for (const timerStart of [null, [], 'manual', { bingo: 'manual' }, { film: 'round' }]) {
+    assert.equal((await put({ ...data, timerStart })).status, 400);
+  }
+  const timerStart = { film: 'manual', photo: 'auto', product: 'manual' };
+  assert.equal((await put({ ...data, timerStart })).status, 200);
+  const saved = await quiz();
+  assert.deepEqual(saved.timerStart, timerStart);
+  delete saved.timerStart;
+  assert.equal((await put(saved)).status, 200);
+  assert.deepEqual((await quiz()).timerStart, timerStart);
+});
+
 test('MP3 upload, partial delivery and bingo limits', async t => {
   const { quiz, upload, get, put } = await start(t);
   const mp3 = Buffer.alloc(417);

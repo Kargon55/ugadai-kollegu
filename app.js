@@ -485,9 +485,10 @@ async function choose(kind) {
       sound ??= new AudioContext();
       sound.resume().catch(()=>{});
     }
-    // Начатый раунд сохраняет порядок показа, даже если настройки поменяли.
+    // Начатый раунд сохраняет режимы таймера и показа ответов.
     const timing = (state ? state.timing : quiz.answerTiming?.[kind]) ?? 'round';
-    game = {items,kind,save,finish,timing,index:state?.index ?? 0,answer:state?.review ?? false};
+    const timerStart = (state ? state.timerStart : quiz.timerStart?.[kind]) ?? 'auto';
+    game = {items,kind,save,finish,timing,timerStart,index:state?.index ?? 0,answer:state?.review ?? false};
     scene(state?.left);
   };
   if (progress) ask(types[kind][0],kind === 'bingo' ? `Сыграно ${progress.played.length} из ${items.length}` :
@@ -504,8 +505,8 @@ function beep() {
   tone.start(t); tone.stop(t+.46);
 }
 function persist() {
-  const {index,answer,left,timing} = game;
-  game.save({index,review:answer,left,timing});
+  const {index,answer,left,timing,timerStart} = game;
+  game.save({index,review:answer,left,timing,timerStart});
 }
 function countdown(left) {
   const end = Date.now()+left*1000;
@@ -545,6 +546,7 @@ function scene(left) {
     <button class="btn primary" id="next">${nextLabel} →</button></nav>
     </section>`;
   const content = $('content');
+  $('next').onclick = next;
   if (answer) {
     content.innerHTML = `<div class="solution">${kind==='photo'?'<img id="portrait" alt="Фото коллеги">':''}
       <div><div class="tag">Правильный ответ</div><h1 id="solution"></h1><p id="why"></p></div></div>`;
@@ -577,10 +579,19 @@ function scene(left) {
       label.append(letter,value);
       $('choices').append(label);
     });
-    countdown(left ?? quiz.durations[kind]);
+    // Ноль означает, что время уже вышло. До запуска остаток не задан.
+    if (game.timerStart === 'manual' && left == null) {
+      game.left = null;
+      text('next','Запустить таймер');
+      $('next').onclick = () => {
+        $('next').onclick = next;
+        text('next',nextLabel + ' →');
+        countdown(quiz.durations[kind]);
+      };
+      persist();
+    } else countdown(left ?? quiz.durations[kind]);
   }
   $('leave').onclick = menu;
-  $('next').onclick = next;
   $('prev').onclick = previous;
   window.scrollTo(0,0);
 }
@@ -614,7 +625,7 @@ document.addEventListener('keydown',e=>{
   if (e.code==='KeyF') fullscreen();
   if (!game) return;
   if (['ArrowRight','PageDown'].includes(e.key) || ([' ','Enter'].includes(e.key) && !e.target.closest('button'))) {
-    e.preventDefault(); next();
+    e.preventDefault(); $('next').click();
   } else if (['ArrowLeft','PageUp'].includes(e.key)) previous();
   else if (e.key==='Escape') menu();
 });
