@@ -89,6 +89,7 @@ window.openCaptain = function openCaptain(root, code) {
   }
 
   function finals(data) {
+    const labels = lotoLabels;
     add(view, 'h1', 'Итоги игры');
     const table = add(view, 'table', '');
     const head = table.createTHead().insertRow();
@@ -101,7 +102,7 @@ window.openCaptain = function openCaptain(root, code) {
     }
     add(view, 'p', '1 — фильмы · 2 — коллеги · 3 — продукты · 4 — лото');
     add(view, 'h2', 'Караоке лото');
-    for (const [key,label] of Object.entries(lotoLabels)) {
+    for (const [key,label] of Object.entries(labels)) {
       const line = add(view, 'p', label + ' — ');
       add(line, 'strong', data.awards[key].join(', ') || 'Нет победителей');
     }
