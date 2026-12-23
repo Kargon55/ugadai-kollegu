@@ -522,7 +522,7 @@ function assessment() {
       return count?name+' — '+count:'';
     }).filter(Boolean);
     if(problem.length) scores.append(element('p','Осталось проверить ответов: '+problem.join(' · '),'ungraded'));
-    const publish=action('Опубликовать итоги',()=>guard(async()=>{
+    const publish=action('Завершить игру и опубликовать итоги',()=>guard(async()=>{
       if(pending.length) return scores.querySelector('.ungraded-row')?.scrollIntoView({block:'center'});
       if(!confirm('Показать итоговый рейтинг всем и завершить игру? Оценки можно будет исправить.')) return;
       await command('publish');
@@ -579,13 +579,13 @@ function refreshMenu() {
   for(const tile of root.querySelectorAll('.tile')) {
     const k=tile.dataset.kind;
     const status=live?.rounds[k];
-    tile.querySelector('.bottom span').textContent=live?.published?'Итоги':status==='done'?'Завершён':status?'Продолжить':'Начать';
+    tile.querySelector('.bottom span').textContent=status==='done'?'Завершён':status?'Продолжить':'Начать';
   }
 }
 async function choose(kind) {
   if(!await ensureSession()) return;
   await command();
-  if(live.published) return assessment();
+  if(live.published && live.rounds[kind]) return assessment();
   if(!live.teams.length) return teams();
   if(live.rounds[live.kind]==='active' && live.kind!==kind) {
     return ask('Сначала завершите раунд',types[live.kind][0],{'Продолжить':()=>guard(()=>launch(live.kind,false)),'В меню':null});
@@ -623,7 +623,7 @@ async function showScores() {
   assessment();
 }
 async function launch(kind,start,skipLoto=false) {
-  if(start) await command('start',{kind,revision:quiz.revision,skipLoto,restart:!!live.rounds[kind]});
+  if(start) await command('start',{kind,revision:quiz.revision,skipLoto,continueGame:live.published,restart:!!live.rounds[kind]});
   else await command();
   screen='playing';
   window.scrollTo(0,0);

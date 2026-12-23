@@ -196,7 +196,10 @@ function hostCommand(g,d,now,snapshot) {
     g.published=true;
     return;
   }
-  check(!g.published,'Итоги уже опубликованы.');
+  if(g.published) {
+    check(d.action==='start' && d.continueGame===true && d.turn===r.turn && !g.rounds[d.kind],
+      'Итоги уже опубликованы.');
+  }
   if(d.action==='start') {
     check(kinds.includes(d.kind),'Неизвестный раунд.');
     check(g.teams.length,'Сначала зарегистрируйте хотя бы одну команду.');
@@ -209,8 +212,10 @@ function hostCommand(g,d,now,snapshot) {
       check(quiz.songs.length>=12 || d.skipLoto,'Подтвердите начало без лото.');
       g.quiz=quiz;
     }
+    const round=createRound(g.quiz,d.kind,g.teams);
+    g.published=false;
     g.kind=d.kind;
-    const round=g.rounds[g.kind]=createRound(g.quiz,g.kind,g.teams);
+    g.rounds[g.kind]=round;
     if(g.kind!=='bingo') question(round,g.quiz,now);
     return;
   }
