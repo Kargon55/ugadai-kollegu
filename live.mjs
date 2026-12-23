@@ -270,8 +270,6 @@ export function host(g,d,now,snapshot) {
     awards:g.rounds.bingo?.awards??{row:[],column:[],total:[]}};
   if(d?.action==='beat') return state;
   if(g.quiz){
-    state.hasNextRound=g.quiz.rounds.some(q=>!g.rounds[q.kind]) ||
-      (!g.rounds.bingo && g.quiz.songs.length>=12);
     state.history=history(g);
     state.groups=groupsFor(g);
     state.ranking=report(g).ranking;

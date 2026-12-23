@@ -83,7 +83,7 @@ test('После ранней публикации можно продолжит
   command('next');
   command('next');
   command('grade',{kind:'photo',number:1,key:'петр иванов',ok:true});
-  assert.equal(command('publish').hasNextRound,true);
+  command('publish');
   assert.throws(()=>start('product'));
   assert.throws(()=>start('photo',{restart:true,continueGame:true}));
   assert.throws(()=>start('film',{continueGame:true}));
@@ -97,7 +97,7 @@ test('После ранней публикации можно продолжит
   command('next');
   command('next');
   start('bingo');
-  assert.equal(command('finish').hasNextRound,false);
+  command('finish');
   command('publish');
   assert.equal(results().ranking[0].total,5);
   assert.equal(view(teams[0]).review[0].answer,'Пётр Иванов');

@@ -495,9 +495,6 @@ function assessment() {
   const scores=$('scores');
   const pending=(live.groups??[]).filter(v=>v.ok===undefined);
   scores.append(element('h1',live.published?'Итоги опубликованы':'Проверка ответов'));
-  if(live.done && live.hasNextRound) {
-    scores.append(action('Выбрать следующий раунд',menu,true));
-  }
   if(live.started) {
     const final=standings(live);
     if(live.published) final.classList.add('public-final');
@@ -515,7 +512,7 @@ function assessment() {
       if(!confirm('Показать итоговый рейтинг всем и завершить игру? Оценки можно будет исправить.')) return;
       await command('publish');
       assessment();
-    }));
+    }),true);
     scores.append(publish);
   }
   const review=element('div','','grading');
@@ -573,13 +570,7 @@ function refreshMenu() {
 async function choose(kind) {
   if(!await ensureSession()) return;
   await command();
-  if(live.published) {
-    if(live.rounds[kind]) return assessment();
-    return ask('Продолжить игру?', 'Итоги скроются до следующей публикации. Команды, ответы и баллы сохранятся.',{
-      'Начать раунд':()=>guard(()=>launch(kind,true,false,true)),
-      'Отмена':null
-    });
-  }
+  if(live.published && live.rounds[kind]) return assessment();
   if(!live.teams.length) return teams();
   if(live.rounds[live.kind]==='active' && live.kind!==kind) {
     return ask('Сначала завершите раунд',types[live.kind][0],{'Продолжить':()=>guard(()=>launch(live.kind,false)),'В меню':null});
@@ -616,8 +607,8 @@ async function showScores() {
   await command();
   assessment();
 }
-async function launch(kind,start,skipLoto=false,continueGame=false) {
-  if(start) await command('start',{kind,revision:quiz.revision,skipLoto,continueGame,restart:!!live.rounds[kind]});
+async function launch(kind,start,skipLoto=false) {
+  if(start) await command('start',{kind,revision:quiz.revision,skipLoto,continueGame:live.published,restart:!!live.rounds[kind]});
   else await command();
   screen='playing';
   window.scrollTo(0,0);
