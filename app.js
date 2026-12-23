@@ -332,6 +332,11 @@ function showHall() {
     const copy = source.cloneNode(true);
     copy.querySelectorAll('.host-only,nav,button:not(.bingo-number,.bingo-board button),dialog:not(.bingo-player),.bingo-controls')
       .forEach(el => el.remove());
+    if (copy.matches('.bingo-play')) {
+      const claimed = live.awards.total.length ? Object.keys(live.awards) : [];
+      const target = copy.querySelector('.bingo-player[open] .bingo-dial') || copy.querySelector('.bingo-board');
+      target.before(lotoPrizes(claimed));
+    }
     view.replaceChildren(copy);
   }
   const observer = new MutationObserver(paint);
@@ -478,9 +483,9 @@ function standings(data) {
   }
   view.append(table);
   const prizes=element('div','','prizes');
-  for(const [key,label] of Object.entries({row:'Горизонталь',column:'Вертикаль',total:'Тотал'})) {
+  for(const [key,label] of Object.entries(lotoLabels)) {
     const box=element('div','');
-    box.append(element('strong',label),element('p',data.awards[key].join(', ')||'—'));
+    box.append(element('strong',label),element('p',lotoWinners(data.awards[key])||'—'));
     prizes.append(box);
   }
   view.append(element('h2','Караоке лото'),prizes);
