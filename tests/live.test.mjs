@@ -117,6 +117,7 @@ test('Лото раздаёт карточки 3×4, складывает наг
     assert.equal(tick(1).phase, 'grace');
     assert.throws(() => command('play', { number: number + 1, duration: 2 }));
     assert.equal(view(teams[0]).marked.length, number - 1);
+    assert.deepEqual(view(teams[0]).claimed, Object.keys(expected).filter(key=>expected[key].length));
     const closed = tick(2000);
     const winners = condition => teams.filter((_, i) => condition(cards[i])).map(t => t.name);
     if (!expected.row.length) expected.row = winners(card =>
@@ -125,9 +126,15 @@ test('Лото раздаёт карточки 3×4, складывает наг
       [0, 1, 2].some(i => card.filter((_, j) => j % 3 === i).every(v => played.has(v))));
     if (number === 12) expected.total = teams.map(t => t.name);
     assert.deepEqual(closed.awards, expected);
-    assert.equal(view(teams[0]).awards, undefined);
+    for (const team of teams) {
+      const state = view(team);
+      assert.deepEqual(state.claimed, Object.keys(expected).filter(key=>expected[key].length));
+      assert.equal(state.awards, undefined);
+      assert.equal(state.ranking, undefined);
+    }
   }
   command('finish');
+  assert.equal(view(teams[0]).lotoDone,true);
   command('publish');
   assert.deepEqual(results().awards, expected);
   assert.equal(results().history.bingo[0].number,12);

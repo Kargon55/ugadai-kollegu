@@ -332,6 +332,11 @@ function showHall() {
     const copy = source.cloneNode(true);
     copy.querySelectorAll('.host-only,nav,button:not(.bingo-number,.bingo-board button),dialog:not(.bingo-player),.bingo-controls')
       .forEach(el => el.remove());
+    if (copy.matches('.bingo-play')) {
+      const claimed = Object.keys(live.awards).filter(key=>live.awards[key].length);
+      const target = copy.querySelector('.bingo-player[open] .bingo-dial') || copy.querySelector('.bingo-board');
+      target.before(lotoPrizes(claimed));
+    }
     view.replaceChildren(copy);
   }
   const observer = new MutationObserver(paint);

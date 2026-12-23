@@ -1,8 +1,26 @@
+const lotoLabels = { row: 'Горизонталь', column: 'Вертикаль', total: 'Тотал' };
+
+function lotoPrizes(claimed, done=false) {
+  const prizes = document.createElement('div');
+  prizes.className = 'cap-prizes';
+  prizes.setAttribute('aria-label', 'Номинации лото');
+  prizes.role = 'status';
+  for (const [key,label] of Object.entries(lotoLabels)) {
+    const taken = claimed.includes(key);
+    const prize = document.createElement('div');
+    if (taken || done) prize.className = 'cap-closed';
+    const status = document.createElement('strong');
+    status.textContent = taken ? 'Разыграно' : done ? 'Без победы' : 'В игре';
+    prize.append(label,status);
+    prizes.append(prize);
+  }
+  return prizes;
+}
+
 window.openCaptain = function openCaptain(root, code) {
   const endpoint = '/api/play/' + code;
   const storageKey = 'quiz-team:' + code;
   const titles = { film: 'Угадай фильм', photo: 'Угадай коллегу', product: 'Угадай продукт', bingo: 'Караоке лото' };
-  const labels = { row: 'Горизонталь', column: 'Вертикаль', total: 'Тотал' };
   let token, state, screen, draft, pending = false, deadline, pollTimer, serial = 0;
   try { token = localStorage.getItem(storageKey); } catch {}
   document.title = 'Капитан · Угадай всё!';
@@ -83,7 +101,7 @@ window.openCaptain = function openCaptain(root, code) {
     }
     add(view, 'p', '1 — фильмы · 2 — коллеги · 3 — продукты · 4 — лото');
     add(view, 'h2', 'Караоке лото');
-    for (const [key,label] of Object.entries(labels)) {
+    for (const [key,label] of Object.entries(lotoLabels)) {
       const line = add(view, 'p', label + ' — ');
       add(line, 'strong', data.awards[key].join(', ') || 'Нет победителей');
     }
@@ -104,7 +122,7 @@ window.openCaptain = function openCaptain(root, code) {
     const value = data.value ?? null;
     // Опрос и смена фаз не должны сбрасывать ввод или закрывать клавиатуру.
     const key = data.published ? JSON.stringify([data.ranking,data.awards,data.review]) :
-      JSON.stringify([data.started,data.kind,data.turn,data.phase === 'waiting',playing,bingo && data.card]);
+      JSON.stringify([data.started,data.kind,data.turn,data.phase === 'waiting',playing,bingo && data.card,data.claimed,data.lotoDone]);
     const sameTurn = state && state.turn === data.turn && state.kind === data.kind;
     if (!sameTurn || draft === state.value) draft = value;
     state = data;
@@ -133,6 +151,7 @@ window.openCaptain = function openCaptain(root, code) {
       add(heading, 'h1', bingo ? (playing ? 'Песня № ' + data.number : 'Карточка') : 'Вопрос ' + data.number + ' из ' + data.total);
       add(top, 'time', '');
       add(view, 'p', '', 'cap-phase').role = 'status';
+      if (bingo && data.claimed) view.append(lotoPrizes(data.claimed,data.lotoDone));
       if (bingo || (playing && data.choices?.length)) {
         const grid = add(view, 'div', '', bingo ? 'cap-grid' : 'cap-options');
         (bingo ? data.card ?? [] : data.choices).forEach((title,i) => {
@@ -168,7 +187,8 @@ window.openCaptain = function openCaptain(root, code) {
     const clock = active ? Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0') : '';
     if (find('time').textContent !== clock) find('time').textContent = clock;
     let message = 'Ждём ведущего';
-    if (state.phase === 'waiting') message = 'Ждём старта';
+    if (state.lotoDone) message = 'Лото завершено';
+    else if (state.phase === 'waiting') message = 'Ждём старта';
     else if (state.phase === 'paused') message = 'Пауза · Ждём ведущего';
     else if (active) {
       if (pending) message = 'Сохраняем…';

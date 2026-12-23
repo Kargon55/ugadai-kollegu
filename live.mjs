@@ -313,6 +313,8 @@ export function play(g,d,token,now) {
   const state={...base(g,now),name:t.name,pin:t.pin,value:r?.answers[r.number]?.[t.id]??null};
   if(g.published) return {...state,...report(g,t.id)};
   if(card) {
+    state.claimed=awards.filter(key=>r.awards[key].length);
+    state.lotoDone=!!r.done;
     state.card=card.songs.map(id=>g.quiz.songs.find(s=>s.id===id).title);
     state.marked=card.marked;
     if(r.phase==='closed'||r.done) state.value=null;
