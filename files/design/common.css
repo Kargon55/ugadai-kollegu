@@ -1,0 +1,102 @@
+/* Подключается после штатных таблиц стилей */
+:root{--accent:#f7a707;--dim:#ccc7be}
+body{font-family:Arial,Helvetica,sans-serif;text-rendering:optimizeLegibility}
+button,input,select,textarea{font-family:inherit}
+.btn,.bingo-play .btn,.quiz-editor .qe-card .btn{border-radius:9px;min-height:44px;font-weight:600}
+:focus-visible{outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 6px #222}
+#project{display:flex;align-items:center;gap:8px}
+#project svg{width:20px;height:20px}
+#project[aria-pressed=true]{border-color:var(--accent)}
+#dialog{max-height:92dvh;overflow:auto}
+#actions button{white-space:normal}
+.stage{background:#151513;display:grid;grid-template-rows:auto 1fr auto;gap:0}
+.stage .bar{display:grid;grid-template-columns:1fr auto 1fr;min-height:76px;font-size:clamp(17px,1.45vw,25px)}
+.stage .bar button{justify-self:start}
+.stage #clock{font-size:clamp(28px,3vw,58px);letter-spacing:-.04em}
+.stage .bar strong{font-weight:600}
+.stage nav{background:inherit;position:sticky;bottom:0;padding:12px 0}
+.stage #content{width:min(100%,1220px);padding:18px 0}
+.stage #content h1{font-size:clamp(34px,4vw,76px);margin-bottom:18px;letter-spacing:-.04em}
+.stage .ticket,.stage .review{border-radius:12px;padding:clamp(18px,2vw,36px)}
+.stage .ticket{font-size:clamp(19px,1.58vw,32px);line-height:1.36}
+.stage .ticket h2{font-size:1.28em}
+.stage .review{font-size:clamp(22px,2.2vw,42px)}
+#content h1[role=status]{color:var(--accent);font-size:clamp(46px,7vw,125px)}
+#choices div{border-radius:8px;padding:12px 18px;align-items:center}
+.solution>div{min-width:0}
+#content .solution h1{font-size:clamp(40px,5vw,86px)}
+#portrait,#fragment{border-radius:8px}
+.bingo-play .bingo-board button{background:#242422;border-radius:12px;border:1px solid #504d47;color:#fff9ee;position:relative}
+.bingo-play .bingo-board .played::after{position:absolute;content:"✓";font-size:clamp(14px,1.7vw,26px);right:7%;top:9%}
+.bingo-play .bingo-board button.played{background:#29271d;color:#f8b633;border-color:#a47a26}
+.bingo-play .bingo-board button:disabled{opacity:.85;color:#8d8980}
+.bingo-play header h1::before{content:none}
+.bingo-play .bingo-board button:enabled:hover{background:#f7a707;color:#171510}
+.quiz-editor .qe-card{border-radius:12px;background:#21211e;border-color:#47453e}
+.quiz-editor .qe-tabs{gap:6px}
+.quiz-editor .qe-field{font-size:16px}
+.quiz-editor .qe-row:first-child:has(h1){position:sticky;top:0;background:#11100f;padding-block:12px;z-index:3}
+.quiz-editor input,.quiz-editor textarea{scroll-margin:140px}
+.results section{border:0;border-radius:8px;padding:20px}
+.results li{font-size:19px}
+.results li:first-child{font-weight:bold}
+.results small{font-size:15px}
+.results a{display:inline-block;padding:12px 0}
+@media(max-width:720px){
+ .stage .bar{min-height:64px;grid-template-columns:auto 1fr auto;font-size:14px}
+ .stage #clock{font-size:22px}
+ .stage .btn{font-size:14px}
+ .stage nav{gap:6px}
+ #content .solution h1{font-size:36px}
+ .stage .ticket{font-size:17px}
+ .stage .review{font-size:20px}
+ .quiz-editor .qe-row:first-child:has(h1){position:static}
+}
+@media(max-width:480px){
+ .bingo-play header,.bingo-play footer{gap:6px}
+ .bingo-play .btn{padding:8px;font-size:13px}
+ .stage nav .btn{padding:9px}
+ .stage .bar{gap:5px}
+}
+.audience #root{pointer-events:none}
+.audience :is(.tools, .stage nav, .lobby footer, .bingo-controls, [data-check]){display:none!important}
+.audience :is(#leave,[data-menu],[data-finish]){visibility:hidden}
+.audience .stage{grid-template-rows:auto 1fr}
+.audience .bingo-play dialog:not(.bingo-player){display:none}
+.audience .bingo-player[open]{position:fixed}
+.audience .waiting{display:grid;place-content:center;min-height:100dvh;font-size:10vw;color:#f7a707;font-weight:800;letter-spacing:-.06em}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+.audience .stage .bar strong{grid-column:2}.audience .stage .bar #clock{grid-column:3}
+
+.audience .bingo-player[open]{inset:0;z-index:2}
+.audience .bingo-play header,.audience .bingo-play footer{justify-content:center}
+.audience .stage #fragment{width:100%;height:64dvh;max-height:64dvh}
+.audience #portrait{max-height:72dvh}
+.audience .stage #content:has(.ticket)>h1{display:none}
+.audience .stage #content .ticket{font-size:clamp(23px,min(2.1vw,3.65vh),38px);line-height:1.27;padding:1em}
+.audience .stage .ticket h2{margin:.4em 0;font-size:1.15em}
+.audience .stage #content .ticket p{margin-bottom:0}
+.stage .bar strong{text-wrap:balance}
+#message a{display:inline-block;padding:10px 0}
+#actions .btn{flex-grow:1}
+@media(max-width:600px){
+ .stage .bar{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;padding-block:8px}
+ .stage .bar strong{grid-column:1/-1;grid-row:2;text-align:center;font-size:16px}
+ .stage .bar #clock{grid-column:2;grid-row:1}
+ #dialog{padding:18px}
+ #dialog p{font-size:17px}
+ #actions .btn{padding:10px}
+ #content .solution h1{font-size:clamp(23px,6.6vw,36px)}
+}
+@media(min-width:621px){#content .solution:has(#portrait) h1{font-size:clamp(30px,3.4vw,72px)}}
+
+.lobby .brand .company{font-size:clamp(18px,1.55vw,27px);line-height:1.1;letter-spacing:-.03em}
+.company small{display:block;font-size:clamp(13px,1vw,18px);font-weight:500;letter-spacing:0;margin-top:4px}
+.stage nav #next{order:2}
+@media(min-width:880px){
+ .stage nav::after,.audience .stage .bar::before,.bingo-play h1::after{
+  content:var(--store);display:block;font:700 14px/1.3 'Courier New',monospace;color:var(--dim);letter-spacing:0;
+ }
+ .bingo-play h1::after{text-align:center;margin-top:4px}
+}
+@media(max-width:790px){.lobby .bar{flex-wrap:wrap;padding-block:10px}}

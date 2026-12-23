@@ -1,0 +1,62 @@
+.lobby{--ink:#171714;background:var(--ink);padding:0;overflow:hidden}
+.lobby .bar,.lobby .welcome{background:var(--accent);color:var(--ink);padding-inline:5vw}
+.lobby .bar{border-color:#17171440}
+.lobby .brand svg{color:inherit}
+.lobby .tools .btn{border:1px solid #17171466;color:inherit;background:none;border-radius:6px}
+.lobby .tools .btn:hover,.lobby #project[aria-pressed=true]{background:var(--ink);color:#fff}
+.lobby .welcome{margin:0;display:flex;flex-direction:column;justify-content:center;min-height:42vh;text-align:left;background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20720%20360%22%3E%0A%3Ccircle%20cx%3D%22460%22%20cy%3D%22163%22%20r%3D%22121%22%20fill%3D%22%23fff6de%22%2F%3E%0A%3Cpath%20fill%3D%22%23ffe4aa%22%20d%3D%22M0%20360%20265%20228%20376%20279%20621%20123%20720%20204V360%22%2F%3E%0A%3Cpath%20fill%3D%22%23fff6de%22%20d%3D%22M0%20360%20343%20263%20462%20289%20720%20182V360%22%2F%3E%0A%3Cg%20fill%3D%22%23171714%22%3E%0A%3Cpath%20d%3D%22M191%20360Q469%20333%20720%20221V360%22%2F%3E%0A%3Cpath%20stroke%3D%22%23171714%22%20stroke-width%3D%225%22%20d%3D%22M156%20123%20720%202%22%2F%3E%0A%3Cg%20transform%3D%22translate(364%2079)%22%3E%3Crect%20x%3D%22-24%22%20y%3D%22-7%22%20width%3D%2248%22%20height%3D%2214%22%20rx%3D%226%22%20transform%3D%22rotate(-12)%22%2F%3E%0A%3Cpath%20stroke%3D%22%23171714%22%20stroke-width%3D%228%22%20fill%3D%22none%22%20d%3D%22M0%200v27l-18%2012v15%22%2F%3E%0A%3Crect%20x%3D%22-86%22%20y%3D%2251%22%20width%3D%22136%22%20height%3D%22107%22%20rx%3D%2231%22%2F%3E%0A%3Crect%20x%3D%22-75%22%20y%3D%2263%22%20width%3D%22114%22%20height%3D%2256%22%20rx%3D%2220%22%20fill%3D%22%23f7a707%22%2F%3E%0A%3Cpath%20stroke%3D%22%23171714%22%20stroke-width%3D%227%22%20d%3D%22M-37%2062v60M2%2062v60%22%2F%3E%0A%3Cpath%20stroke%3D%22%23fff6de%22%20stroke-width%3D%224%22%20d%3D%22M-63%20137H27%22%2F%3E%3C%2Fg%3E%0A%3Cpath%20id%3D%22tree%22%20d%3D%22M0%200%20-13%2039H-6L-23%2077H-12L-32%20117H32L12%2077H23L6%2039H13Z%22%20transform%3D%22translate(650%20147)%22%2F%3E%0A%3Cpath%20d%3D%22M574%20200l-20%2050h9l-18%2040h58l-18-40h9zM698%2091l-29%2075h12l-28%2061h13l-18%2033h100zM530%20248l-22%2060h44z%22%2F%3E%0A%3C%2Fg%3E%3Cg%20fill%3D%22%23fff6de%22%3E%3Cpath%20transform%3D%22translate(126%2C223)%20scale(1)%22%20d%3D%22M0-15%203-3%2015%200%203%203%200%2015%20-3%203%20-15%200%20-3-3Z%22%2F%3E%3Cpath%20transform%3D%22translate(226%2C70)%20scale(0.6)%22%20d%3D%22M0-15%203-3%2015%200%203%203%200%2015%20-3%203%20-15%200%20-3-3Z%22%2F%3E%3Cpath%20transform%3D%22translate(298%2C154)%20scale(0.6)%22%20d%3D%22M0-15%203-3%2015%200%203%203%200%2015%20-3%203%20-15%200%20-3-3Z%22%2F%3E%3Cpath%20transform%3D%22translate(551%2C97)%20scale(1)%22%20d%3D%22M0-15%203-3%2015%200%203%203%200%2015%20-3%203%20-15%200%20-3-3Z%22%2F%3E%3Cpath%20transform%3D%22translate(179%2C187)%20scale(0.6)%22%20d%3D%22M0-15%203-3%2015%200%203%203%200%2015%20-3%203%20-15%200%20-3-3Z%22%2F%3E%3Cpath%20transform%3D%22translate(590%2C167)%20scale(0.6)%22%20d%3D%22M0-15%203-3%2015%200%203%203%200%2015%20-3%203%20-15%200%20-3-3Z%22%2F%3E%3Cpath%20transform%3D%22translate(110%2C106)%20scale(1)%22%20d%3D%22M0-15%203-3%2015%200%203%203%200%2015%20-3%203%20-15%200%20-3-3Z%22%2F%3E%3Cpath%20transform%3D%22translate(674%2C58)%20scale(0.6)%22%20d%3D%22M0-15%203-3%2015%200%203%203%200%2015%20-3%203%20-15%200%20-3-3Z%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(324%20244)%22%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23171714%22%20stroke-width%3D%224%22%20d%3D%22M0%2012V-10M48%2012V-10%22%2F%3E%3Crect%20x%3D%22-18%22%20y%3D%2210%22%20width%3D%2285%22%20height%3D%2249%22%20rx%3D%223%22%20fill%3D%22%23f7a707%22%20stroke%3D%22%23171714%22%20stroke-width%3D%225%22%2F%3E%3Cpath%20fill%3D%22%23171714%22%20d%3D%22M16%2010h16v16l-8-4-8%204zM-8%2036h26v14H-8z%22%2F%3E%3Cpath%20stroke%3D%22%23171714%22%20stroke-width%3D%223%22%20d%3D%22M32%2034v16m5-16v16m6-16v16m4-16v16m6-16v16m4-16v16%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");background-size:auto min(42vh,27vw);background-repeat:no-repeat;background-position:right bottom}
+.headline{justify-content:start}
+.headline h1{font-size:8vw;letter-spacing:-.035em}
+.headline em{color:inherit}
+.headline svg,.tile .art{display:none}
+.welcome p{color:inherit;font-weight:600}
+.deck{margin:auto 4vw;padding-block:32px;gap:0;counter-reset:item}
+.deck .tile{background:none;border-radius:0;border:0;border-left:1px solid #ffffff40;padding:0 2vw;counter-increment:item}
+.tile:first-child{border-left:none}
+.tile .tag{font-size:0;letter-spacing:0;color:var(--accent)}
+.tile .tag:after{content:counter(item,decimal-leading-zero);font-size:clamp(37px,4vw,80px);letter-spacing:-.06em}
+.tile strong{font-size:clamp(22px,2.08vw,42px);margin:12px 0 0;line-height:1.1;letter-spacing:-.025em}
+.tile .sub{margin:10px 0 22px;color:#cbc8c0;font-size:clamp(15px,1.18vw,22px)}
+.tile .bottom{padding:0;border:none}
+.tile .bottom b{border-radius:6px;background:none;color:var(--accent);font-size:28px}
+.tile:hover .bottom b,.tile:focus-visible .bottom b{background:var(--accent);color:var(--ink)}
+.lobby footer{margin:0 5vw;border-top:1px solid #ffffff30}
+.stage .bar,.results section,.quiz-editor .qe-card{border-bottom:3px solid var(--accent)}
+.stage .ticket,.stage .review,.results section,.bingo-play .bingo-board button{border-radius:0}
+.stage #content h1{font-weight:900;letter-spacing:-.055em}
+.bingo-play .bingo-board button.played{background:var(--accent);color:#171714}
+@media(max-width:960px){
+ .lobby .welcome{min-height:29vw}
+ .lobby .bar{flex-wrap:wrap;padding-block:10px}
+ .brand{max-width:none}
+ .deck{row-gap:28px}
+ .tile:nth-child(odd){border:none}
+}
+@media(max-width:650px){
+ .lobby .bar{gap:4px}
+ .lobby .tools{width:100%;justify-content:space-between}
+ .lobby .tools .btn{font-size:13px;padding:6px;flex:auto}
+ .lobby .welcome{min-height:220px;justify-content:start;background-size:auto 39vw;padding-top:15px}
+ .headline h1{font-size:13.8vw}
+ .welcome p{font-size:15px;margin-top:12px}
+ .deck{padding-block:18px;row-gap:20px}
+ .deck .tile{padding-inline:3vw}
+ .tile strong{font-size:21px;max-width:100%;margin-top:4px}
+ .tile .sub{font-size:14px;margin:8px 0;line-height:1.25}
+ .tile .bottom{font-size:14px}
+ .tile .bottom b{width:24px;height:30px}
+}
+
+
+.stage .bar{position:relative;border-bottom:2px solid #72613f}
+.stage .bar::after{content:"";position:absolute;bottom:-2px;left:0;width:var(--progress,100%);height:6px;background:var(--accent);clip-path:polygon(0 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.results>.tag{color:#171714;background:var(--accent);padding:12px 32px 12px 16px;clip-path:polygon(0 0,100% 0,calc(100% - 20px) 100%,0 100%)}
+.results section{background:#1c1c19;border:0;border-top:1px solid #65655e;padding-inline:14px}
+.results section h2::before{content:"";display:inline-block;width:22px;height:.8em;transform:skewX(-26deg);background:var(--accent);margin-right:14px}
+@media(max-width:620px){.stage .bar{position:sticky}}
+
+
+:root{--store:"СД ИТ  /  Сайт → Склад → Доставка"}
+.lobby footer span:first-child{font-size:0}
+.lobby footer span:first-child::after{content:var(--store);font:700 15px 'Courier New',monospace}
+@media(min-width:880px){.audience .stage .bar::before{font-size:13px;color:var(--accent)}}
