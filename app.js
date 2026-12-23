@@ -248,6 +248,7 @@ async function showSession() {
 }
 
 function enterCode(message = '') {
+  document.title = 'Результаты · Угадай всё!';
   root.innerHTML = `<div class="results"><div class="tag">Новогодний квиз СД ИТ</div>
     <h1>Результаты игры</h1>
     <form id="join"><label>Введите код сессии ведущего
@@ -374,9 +375,9 @@ function showHall() {
   hall = window.open('', '_blank', 'popup,width=1280,height=720');
   if (!hall) return alert('Разрешите всплывающие окна для показа в зале.');
   const doc = hall.document;
-  doc.title = 'Угадай всё! · Экран для зрителей';
+  doc.title = 'Зал · Угадай всё!';
   doc.documentElement.lang = 'ru';
-  document.querySelectorAll('link[rel=stylesheet]').forEach(link => doc.head.append(link.cloneNode()));
+  document.querySelectorAll('link[rel=stylesheet],link[rel=icon]').forEach(link => doc.head.append(link.cloneNode()));
   doc.body.className = 'audience';
   doc.body.innerHTML = '<main id="root" inert></main>';
   const view = doc.getElementById('root');

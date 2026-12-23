@@ -18,7 +18,7 @@ for (const dir of ['media', 'audio', 'sessions']) mkdirSync(join(dataDir, dir), 
 const assets = new Map([
   ['/quiz.html', 'text/html'], ['/style.css', 'text/css'], ['/bingo.css', 'text/css'], ['/snow.css', 'text/css'],
   ['/editor.css', 'text/css'], ['/app.js', 'text/javascript'], ['/editor.js', 'text/javascript'],
-  ['/bingo.js', 'text/javascript'], ['/examples.json', 'application/json']
+  ['/bingo.js', 'text/javascript'], ['/examples.json', 'application/json'], ['/favicon.svg', 'image/svg+xml']
 ]);
 const defaults = { film: 20, photo: 20, product: 20, bingo: 15 };
 
