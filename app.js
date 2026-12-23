@@ -632,6 +632,8 @@ async function launch(kind,start,skipLoto=false) {
 function roundRules() {
   const {kind,points,extraSeconds,durations,timing}=live;
   const loto=kind==='bingo';
+  const seconds=new Intl.NumberFormat('ru-RU',{style:'unit',unit:'second',unitDisplay:'long'});
+  const duration=seconds.format(loto ? extraSeconds : durations[kind]).replaceAll(' ','\u00a0');
   const clue={
     film:'В задаче Jira зашифрован сюжет фильма. Угадайте его название.',
     photo:'Рассмотрите фрагмент фотографии. Кто из коллег на снимке?',
@@ -639,12 +641,12 @@ function roundRules() {
   };
   const lines=loto ? [
     'Найдите песню на карточке 3 × 4 и нажмите «Отметить».',
-    extraSeconds ? 'Выбор можно менять во время песни и ещё '+extraSeconds+' с после неё.' : 'Изменить выбор можно только до конца фрагмента.',
+    extraSeconds ? 'После фрагмента у вас есть ещё '+duration+', чтобы поставить или изменить отметку.' : 'Поставить или изменить отметку можно только до конца фрагмента.',
     'Собирайте линии до первого тотала — всех 12 клеток. За тотал начисляем бонус вместо двух последних линий.'
   ] : [
     clue[kind],
     'Когда запустится таймер, введите или выберите ответ на телефоне и нажмите «Отправить».',
-    'У вас '+durations[kind]+' с. Можно передумать — засчитаем последний отправленный ответ.'
+    'На ответ у вас '+duration+'. Засчитаем последний отправленный ответ.'
   ];
   const scores=loto
     ? [['Каждая строка',points.row],['Каждый столбец',points.column],['Первый тотал',points.total]]
