@@ -7,7 +7,6 @@ const types = {
   product: ['Угадай продукт', 'Отзывы пользователей', 'Что за ИТ-продукт?'],
   bingo: ['Караоке лото', 'Поле 5 × 5']
 };
-const questions = kind => kind === 'bingo' ? quiz.songs : quiz.rounds.filter(r => r.kind === kind);
 let quiz, sound, timer, screen = 'menu', game;
 const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
 const text = (id, content) => { $(id).textContent = content; };
@@ -37,6 +36,8 @@ function edit(tab = 'film') {
     draft.revision = saved.revision;
     return saved;
   }});
+  if(live?.started) root.querySelector('.quiz-editor').prepend(
+    element('p','Эта игра уже началась. Изменения настроек применятся к новым играм.'));
 }
 function ask(title, message, options) {
   text('dialogTitle',title);
@@ -80,12 +81,6 @@ try {
 
 function saveSession() {
   try {
-    if (!localStorage.getItem(sessionKey)) {
-      for (const kind of Object.keys(types)) {
-        const legacy = localStorage.getItem('sd-quiz-v1:' + kind);
-        if (legacy) localStorage.setItem(storageKey(kind), legacy);
-      }
-    }
     session.used = Date.now();
     archiveSession(session);
     sessionStorage.setItem(sessionKey,JSON.stringify(session));
@@ -101,6 +96,7 @@ async function ensureSession() {
   try {
     creating ??= request('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'}});
     session = await creating;
+    live=null;
     saveSession();
     return true;
   } catch {
@@ -112,15 +108,12 @@ async function ensureSession() {
 }
 
 function forget(item) {
-  for (const kind of Object.keys(types)) {
-    pendingResults.delete(item.code + ':' + kind);
-    localStorage.removeItem(storageKey(kind,item.code));
-  }
   localStorage.removeItem(historyKey(item.code));
   if (JSON.parse(localStorage.getItem(sessionKey))?.code === item.code) localStorage.removeItem(sessionKey);
   if (session?.code === item.code) {
     sessionStorage.removeItem(sessionKey);
     session = null;
+    live=null;
     menu();
   }
 }
@@ -144,13 +137,9 @@ async function deleteSession(item) {
 
 async function activate(item) {
   try {
-    const {progress} = await manage(item);
-    for (const kind of Object.keys(types)) {
-      if (!Object.hasOwn(progress,kind) || pendingResults.has(item.code+':'+kind)) continue;
-      const key = storageKey(kind,item.code);
-      if (progress[kind]) localStorage.setItem(key,JSON.stringify(progress[kind]));
-      else localStorage.removeItem(key);
-    }
+    const data=await hostRequest(null,{},item);
+    live=null;
+    accept(data);
     session = item;
     saveSession();
     $('dialog').close();
@@ -261,70 +250,6 @@ function enterCode(message = '') {
     location.assign('/results/' + $('code').value);
   };
 }
-const storageKey = (kind,code = session?.code) => 'sd-quiz-v1:' + (code ? code + ':' : '') + kind;
-function signature(kind) {
-  // Не храним тексты ответов и названия песен в прогрессе ведущего.
-  let hash = 2166136261;
-  for (const char of JSON.stringify([quiz.durations[kind],questions(kind)])) {
-    hash = Math.imul(hash ^ char.codePointAt(0),16777619);
-  }
-  return hash;
-}
-function remember(kind, state) {
-  try {
-    if (!state) localStorage.removeItem(storageKey(kind));
-    else localStorage.setItem(storageKey(kind),JSON.stringify({signature:signature(kind),state}));
-  } catch {
-    if (!$('storageWarning')) {
-      const warning = document.createElement('div');
-      warning.id = 'storageWarning';
-      warning.textContent = 'Браузер не сохраняет прогресс. Не закрывайте вкладку.';
-      document.body.append(warning);
-    }
-  }
-}
-function recall(kind) {
-  try {
-    const item = JSON.parse(localStorage.getItem(storageKey(kind)));
-    if (item?.signature === signature(kind)) return item.state;
-  } catch {}
-  return null;
-}
-const pendingResults = new Map();
-let syncing = false;
-
-async function syncResults() {
-  if (syncing) return;
-  syncing = true;
-  try {
-    while (pendingResults.size) {
-      const [key, pending] = pendingResults.entries().next().value;
-      const {code,token,body} = pending;
-      await request('/api/results/' + code, {
-        method:'PUT', headers:{'Content-Type':'application/json','X-Session-Token':token}, body,
-        signal:AbortSignal.timeout(8000), keepalive:body.length < 16000
-      }).catch(error => {
-        if (![403,404].includes(error.status)) throw error;
-        const active = session?.code === code;
-        forget(pending);
-        if (active) alert('Сессия удалена или доступ отозван.');
-      });
-      if (pendingResults.get(key) === pending) pendingResults.delete(key);
-    }
-    $('syncWarning')?.remove();
-  } catch {
-    if (!$('syncWarning')) {
-      const warning = document.createElement('div');
-      warning.id = 'syncWarning';
-      warning.textContent = 'Результаты не переданы. Повторяем отправку…';
-      document.body.append(warning);
-    }
-    setTimeout(syncResults,3000);
-  } finally {
-    syncing = false;
-  }
-}
-
 function resultsPage(code) {
   document.title = 'Результаты · Угадай всё!';
   root.innerHTML = `<div class="results"><div class="tag">Новогодний квиз СД ИТ</div>
@@ -335,7 +260,16 @@ function resultsPage(code) {
     try {
       const data = await request('/api/results/' + code,{signal:AbortSignal.timeout(7000)});
       const serialized = JSON.stringify(data);
-      if (last !== serialized) {
+      if(typeof data.published==='boolean') {
+        if(last!==serialized) {
+          $('rounds').replaceChildren();
+          if(data.published) {
+            $('rounds').append(standings(data));
+            appendHistory($('rounds'),data);
+          }
+          last=serialized;
+        }
+      } else if (last !== serialized) {
         const sections = ['bingo','film','photo','product'].map(kind=>{
           const result = data[kind];
           const section = document.createElement('section');
@@ -364,7 +298,7 @@ function resultsPage(code) {
         $('rounds').replaceChildren(...sections);
         last = serialized;
       }
-      text('connection','Автообновление · Новые песни сверху');
+      text('connection',data.published===false?'Итоги ещё не опубликованы':'Автообновление');
       $('connection').classList.remove('offline');
     } catch (error) {
       if (error.status === 404) return enterCode('Сессия не найдена. Проверьте код.');
@@ -389,14 +323,14 @@ function showHall() {
   doc.body.innerHTML = '<main id="root" inert></main>';
   const view = doc.getElementById('root');
   function paint() {
-    const source = root.querySelector('.stage,.bingo-play');
+    const source = root.querySelector('.stage,.bingo-play,.registration,.public-final');
     if (!source) {
       view.innerHTML = '<div class="waiting">Угадай всё!</div>';
       return;
     }
     // Удаляем управление и список песен до вставки в окно зрителей.
     const copy = source.cloneNode(true);
-    copy.querySelectorAll('nav,button:not(.bingo-number,.bingo-board button),dialog:not(.bingo-player),.bingo-controls')
+    copy.querySelectorAll('.host-only,nav,button:not(.bingo-number,.bingo-board button),dialog:not(.bingo-player),.bingo-controls')
       .forEach(el => el.remove());
     view.replaceChildren(copy);
   }
@@ -413,6 +347,9 @@ window.addEventListener('pagehide', () => hall?.close());
 
 function menu() {
   clearInterval(timer);
+  $('networkError')?.remove();
+  board?.destroy();
+  board=null;
   screen = 'menu';
   game = null;
   root.innerHTML = `<section class="lobby">
@@ -422,13 +359,13 @@ function menu() {
       <button class="btn" id="full" aria-label="Полный экран" title="Полный экран (F)">⛶</button></div>
     </header>
     <div class="welcome"><div class="headline">${icon('star')}<h1>Угадай <em>всё!</em></h1>${icon('star')}</div>
-    <p>Выберите раунд</p></div>
+    <div class="team-tools"><button class="btn primary" id="teams">Подключить команды</button><button class="btn" id="scores">Проверка и итоги</button></div></div>
     <div class="deck">${Object.entries(types).map(([kind,[name,sub]])=>`
       <button class="tile ${kind}" data-kind="${kind}">
         <span class="tag">Раунд 0${number(kind)}</span>
         <span class="art">${icon('star')}${icon(kind)}${icon('star')}</span>
         <strong>${name}</strong><span class="sub">${sub}</span>
-        <span class="bottom"><span>${recall(kind) ? 'Продолжить' : questions(kind).length ? 'Начать' : 'Настроить'}</span>
+        <span class="bottom"><span>Начать</span>
         <b aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 15 15 3M3 3h12v12"/></svg></b></span>
       </button>`).join('')}</div>
     </section>`;
@@ -437,73 +374,289 @@ function menu() {
 
   $('settings').onclick = () => edit();
   $('full').onclick = fullscreen;
-  root.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => choose(b.dataset.kind));
+  root.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => guard(()=>choose(b.dataset.kind)));
+  $('teams').onclick=()=>guard(teams);
+  $('scores').onclick=()=>guard(showScores);
+  refreshMenu();
   window.scrollTo(0,0);
 }
 function fullscreen() {
   const task = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
   task?.catch(()=>alert('Полный экран недоступен в этом браузере.'));
 }
-async function choose(kind) {
-  const items = questions(kind);
-  const empty = s => !s?.trim();
-  const bad = kind === 'bingo' ? -1 : items.findIndex(q=>empty(q.name) ||
-    (kind === 'photo' ? !q.questionImage || !q.answerImage : empty(q.prompt)) ||
-    (kind === 'film' && [q.heading,q.key,q.priority,q.explanation].some(empty)) ||
-    (kind === 'product' && (empty(q.author) || !q.rating)) ||
-    (q.answerMode === 'choices' && q.choices.some(empty)));
-  if (!items.length || bad >= 0) {
-    ask(types[kind][0], bad >= 0 ? `Заполните вопрос № ${bad+1} и ответ в настройках.` :
-      kind === 'bingo' ? 'Загрузите хотя бы одну песню.' : 'Добавьте хотя бы один вопрос.',{'Настройки':()=>edit(kind),'В меню':null});
-    return;
+let live, board, busy=false, polling=false, received=0;
+
+function element(tag,value,cls) {
+  const node=document.createElement(tag);
+  if(cls) node.className=cls;
+  node.textContent=value;
+  return node;
+}
+function action(label,fn,primary=false) {
+  const button=element('button',label,primary?'btn primary':'btn');
+  button.onclick=fn;
+  return button;
+}
+async function hostRequest(name,extra={},owner=session) {
+  const headers={'X-Session-Token':owner.token};
+  const options={headers,signal:AbortSignal.timeout(6000)};
+  if(name) {
+    headers['Content-Type']='application/json';
+    options.method='POST';
+    options.body=JSON.stringify({action:name,turn:live?.turn,...extra});
+    if(name==='pause') options.keepalive=true;
   }
-  if (!await ensureSession() || screen !== 'menu') return;
-  const progress = recall(kind);
-  const start = state => {
-    window.scrollTo(0,0);
-    screen = kind;
-    const run = state?.run ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
-    let entries = [];
-    function publish(value) {
-      const finished = !value;
-      const progress = value ? { signature:signature(kind), state:{...value,run} } : null;
-      const body = JSON.stringify({ kind,run,entries,total:items.length,finished,progress });
-      pendingResults.set(session.code + ':' + kind,{...session,body});
-      syncResults();
+  const response=await fetch('/api/host/'+owner.code,options);
+  const data=await response.json();
+  if(!response.ok) throw Object.assign(new Error(data.error),{status:response.status});
+  return data;
+}
+function accept(data) {
+  if(live && data.now<live.now) return;
+  live=data.items || !data.started || data.songs ? data : {...live,...data};
+  received=performance.now();
+  $('networkError')?.remove();
+}
+async function command(name,extra) {
+  const owner=session;
+  const data=await hostRequest(name,extra);
+  if(owner===session) accept(data);
+  return data;
+}
+async function guard(fn) {
+  if(busy) return;
+  busy=true;
+  try { await fn(); }
+  catch(e) { alert(e.message); }
+  finally { busy=false; }
+}
+async function teams() {
+  if(!await ensureSession()) return;
+  await command();
+  if(live.legacy) return ask('Архивная сессия','Результаты сохранены. Для подключения команд создайте новую игру.',{'Сессия':showSession,'Закрыть':null});
+  screen='teams';
+  const url=location.origin+'/join/'+session.code;
+  const qr=qrcode(0,'M');
+  qr.addData(url);
+  qr.make();
+  root.innerHTML=`<section class="team-page">
+    <header><button class="btn" id="return">← В меню</button><button class="btn" id="project">Зал</button></header>
+    <div class="registration"><div><div class="tag">Игра № ${session.code}</div>
+    <h1>Соберите команду</h1><p>Капитан, отсканируйте код и введите название команды.</p>
+    <p>Один телефон на команду</p><a id="joinUrl" target="_blank" rel="noopener"></a></div>
+    <div class="qr">${qr.createSvgTag(6,24)}</div>
+    <div class="roster"><h2 id="teamCount"></h2><div id="names"></div></div></div></section>`;
+  $('joinUrl').href=url;
+  text('joinUrl',url);
+  $('project').onclick=showHall;
+  $('return').onclick=menu;
+  drawTeams();
+}
+function drawTeams() {
+  const label=live.started?'Регистрация закрыта':live.teams.length?'Подключились':'Для старта нужна хотя бы одна команда';
+  text('teamCount',live.teams.length?label+' · '+live.teams.length:label);
+  $('names').replaceChildren(...live.teams.map(n=>element('span',n)));
+  if(live.started) {
+    const title=root.querySelector('.registration h1');
+    title.textContent='Возврат в игру';
+    title.nextElementSibling.textContent='Сканируйте код и введите личный код своей команды.';
+  }
+}
+function standings(data) {
+  const view=element('section','','standings');
+  const table=element('table','');
+  const headings=table.createTHead().insertRow();
+  for(const name of ['Место','Команда','Фильм','Коллега','Продукт','Лото','Итого']) headings.append(element('th',name));
+  const body=table.createTBody();
+  for(const row of data.ranking) {
+    const line=body.insertRow();
+    for(const key of ['rank','name','film','photo','product','bingo','total']) {
+      const cell=line.insertCell();
+      cell.textContent=row[key];
+      cell.dataset.label=headings.cells[cell.cellIndex].textContent;
     }
-    const save = value => {
-      remember(kind,{...value,run});
-      if (kind === 'bingo') {
-        entries = value.played.map(number => ({
-          number, title:items.find(song=>song.id===value.order[number-1]).title || 'Без названия'
-        }));
-      } else if (value.review && value.index >= entries.length) {
-        entries = items.slice(0,value.index+1).map((q,i)=>({
-          number:i+1, title:q.name, questionImage:kind === 'photo' ? q.questionImage : undefined
-        }));
+  }
+  view.append(table);
+  const prizes=element('div','','prizes');
+  for(const [key,label] of Object.entries({row:'Горизонталь',column:'Вертикаль',total:'Тотал'})) {
+    const box=element('div','');
+    box.append(element('strong',label),element('p',data.awards[key].join(', ')||'—'));
+    prizes.append(box);
+  }
+  view.append(element('h2','Караоке лото'),prizes);
+  return view;
+}
+function assessment() {
+  screen='assessment';
+  const y=window.scrollY;
+  root.innerHTML='<section class="team-page"><header><button class="btn" id="return">← В меню</button><button class="btn" id="project">Зал</button></header><main id="scores"></main></section>';
+  $('return').onclick=menu;
+  $('project').onclick=showHall;
+  const scores=$('scores');
+  const pending=(live.groups??[]).filter(v=>v.ok===undefined);
+  scores.append(element('h1',live.published?'Итоги опубликованы':'Проверка ответов'));
+  if(live.started) {
+    const final=standings(live);
+    if(live.published) final.classList.add('public-final');
+    scores.append(final);
+  }
+  else scores.append(element('p','Сначала проведите раунд.'));
+  if(!live.published && live.started) {
+    const problem=Object.entries(types).map(([k,[name]])=>{
+      const count=pending.filter(v=>v.kind===k).reduce((n,v)=>n+v.teams.length,0);
+      return count?name+' — '+count:'';
+    }).filter(Boolean);
+    if(problem.length) scores.append(element('p','Осталось проверить ответов: '+problem.join(' · '),'ungraded'));
+    const publish=action('Опубликовать итоги',()=>guard(async()=>{
+      if(pending.length) return scores.querySelector('.ungraded-row')?.scrollIntoView({block:'center'});
+      if(!confirm('Показать итоговый рейтинг всем и завершить игру? Оценки можно будет исправить.')) return;
+      await command('publish');
+      assessment();
+    }),true);
+    scores.append(publish);
+  }
+  const review=element('div','','grading');
+  let previous='';
+  for(const group of live.groups??[]) {
+    const key=group.kind+group.number;
+    if(previous!==key) {
+      review.append(element('h2',types[group.kind][0]+' · № '+group.number),element('p','Ответ: '+group.correct));
+      previous=key;
+    }
+    const row=element('div','','grade-row'+(group.ok===undefined?' ungraded-row':''));
+    const label=element('div','');
+    label.append(element('strong',group.answer),element('small',group.teams.join(', ')));
+    row.append(label);
+    for(const ok of [true,false]) {
+      const button=action(ok?'Верно':'Неверно',()=>guard(async()=>{
+        await command('grade',{kind:group.kind,number:group.number,key:group.key,ok});
+        assessment();
+      }),group.ok===ok);
+      button.setAttribute('aria-pressed',String(group.ok===ok));
+      row.append(button);
+    }
+    review.append(row);
+  }
+  scores.append(review);
+  appendHistory(scores,live);
+  window.scrollTo(0,y);
+}
+function appendHistory(scores,live) {
+  for(const [kind,entries] of Object.entries(live.history??{})) {
+    const block=element('details','');
+    block.append(element('summary',types[kind][0]+' · '+entries.length));
+    for(const item of entries) {
+      const row=element('p','№'+item.number+' · '+item.title);
+      if(item.questionImage) {
+        const image=new Image();
+        image.src=item.questionImage;
+        image.alt='Фрагмент';
+        row.prepend(image);
       }
-      publish(value);
-    };
-    const finish = () => { publish(null); remember(kind,null); menu(); };
-    if (kind === 'bingo') {
-      if (state) save(state);
-      runBingo({root,songs:items,defaultDuration:quiz.durations.bingo,progress:state,save,exit:menu,finish});
-      return;
+      block.append(row);
     }
-    if (window.AudioContext) {
-      sound ??= new AudioContext();
+    scores.append(block);
+  }
+}
+function refreshMenu() {
+  if(screen!=='menu') return;
+  text('teams',live?.started?'Команды · '+live.teams.length:'Подключить команды');
+  for(const tile of root.querySelectorAll('.tile')) {
+    const k=tile.dataset.kind;
+    const status=live?.rounds[k];
+    tile.querySelector('.bottom span').textContent=live?.published?'Итоги':status==='done'?'Завершён':status?'Продолжить':'Начать';
+  }
+}
+async function choose(kind) {
+  if(!await ensureSession()) return;
+  await command();
+  if(live.published) return assessment();
+  if(!live.teams.length) return teams();
+  if(live.rounds[live.kind]==='active' && live.kind!==kind) {
+    return ask('Сначала завершите раунд',types[live.kind][0],{'Продолжить':()=>guard(()=>launch(live.kind,false)),'В меню':null});
+  }
+  if(live.rounds[kind]) {
+    const options={};
+    if(live.rounds[kind]!=='done') options['Продолжить']=()=>guard(()=>launch(kind,false));
+    else options['Проверить ответы']=()=>guard(showScores);
+    options['Начать заново']=()=>ask('Сбросить раунд?', 'Ответы и баллы всех команд только за этот раунд будут удалены.'+
+      (kind==='bingo'?' Команды получат новые карточки.':''),{'Сбросить и начать':()=>guard(()=>launch(kind,true)),'Отмена':null});
+    options['В меню']=null;
+    return ask(types[kind][0],live.rounds[kind]==='done'?'Раунд завершён':'Игра уже начата.',options);
+  }
+  if(!live.started) {
+    quiz=await request('/api/quiz');
+    const titles=quiz.songs.map(s=>s.title.trim().toLowerCase().replace(/\s+/gu,' '));
+    if(titles.length>=12 && (titles.includes('') || new Set(titles).size!==titles.length)) {
+      return ask('Проверьте названия песен','Есть пустые или повторяющиеся названия. На карточке команды их будет трудно отличить.',{
+        'Вернуться в настройки':()=>edit('bingo'),
+        'Всё равно начать':()=>guard(()=>launch(kind,true))
+      });
+    }
+    if(quiz.songs.length<12) {
+      const options={'Вернуться в настройки':()=>edit('bingo')};
+      if(kind!=='bingo') options['Начать без лото']=()=>guard(()=>launch(kind,true,true));
+      options['Отмена']=null;
+      return ask('Загружено песен: '+quiz.songs.length,'Для лото нужно минимум 12. После старта состав игры будет зафиксирован.',options);
+    }
+  }
+  await launch(kind,true);
+}
+async function showScores() {
+  if(!await ensureSession()) return;
+  await command();
+  assessment();
+}
+async function launch(kind,start,skipLoto=false) {
+  if(start) await command('start',{kind,revision:quiz.revision,skipLoto,restart:!!live.rounds[kind]});
+  else await command();
+  screen='playing';
+  window.scrollTo(0,0);
+  if(kind==='bingo') {
+    board=runBingo({root,songs:live.songs,defaultDuration:live.durations.bingo,state:live,command,
+      exit:()=>guard(leaveGame),finish:()=>guard(async()=>{await command('finish');menu();})});
+  } else {
+    if(window.AudioContext) {
+      sound??=new AudioContext();
       sound.resume().catch(()=>{});
     }
-    // Начатый раунд сохраняет режимы таймера и показа ответов.
-    const timing = (state ? state.timing : quiz.answerTiming?.[kind]) ?? 'round';
-    const timerStart = (state ? state.timerStart : quiz.timerStart?.[kind]) ?? 'auto';
-    game = {items,kind,save,finish,timing,timerStart,index:state?.index ?? 0,answer:state?.review ?? false};
-    scene(state?.left);
-  };
-  if (progress) ask(types[kind][0],kind === 'bingo' ? `Сыграно ${progress.played.length} из ${items.length}` :
-    `${progress.review ? 'Ответ' : 'Вопрос'} ${progress.index+1} из ${items.length}`,{'Продолжить':()=>start(progress),'Начать заново':()=>start(null),'В меню':null});
-  else start(null);
+    renderQuestion();
+  }
 }
+async function leaveGame() {
+  if(live.phase==='open') await command('pause');
+  menu();
+}
+window.addEventListener('pagehide',()=>{
+  if(screen==='playing' && live?.phase==='open') hostRequest('pause').catch(()=>{});
+});
+async function poll() {
+  if(!session || busy || polling || !['teams','playing','assessment'].includes(screen)) return;
+  const owner=session, page=screen, before=live;
+  polling=true;
+  try {
+    const data=await hostRequest(page==='playing' && live.phase==='open'?'beat':null);
+    if(session!==owner || screen!==page || busy || before!==live) return;
+    accept(data);
+    const changed=key=>JSON.stringify(before[key])!==JSON.stringify(live[key]);
+    if(page==='teams' && (changed('started') || changed('teams'))) drawTeams();
+    if(page==='assessment' && ['published','ranking','groups','awards','history'].some(changed)) assessment();
+    if(page==='playing') {
+      if(live.done || live.kind!==before.kind) return menu();
+      if(board) board.update(live);
+      else if(before.turn!==live.turn || before.phase!==live.phase) renderQuestion();
+      else updateClock();
+    }
+  } catch(error) {
+    if(owner!==session || page!==screen) return;
+    if(error.status===404) return forget(owner);
+    if(error.status===409) return menu();
+    if(!$('networkError')) document.body.appendChild(element('div','Связь прервана. Восстанавливаем…','connection-warning')).id='networkError';
+  } finally { polling=false; }
+}
+setInterval(poll,500);
+
+
 function beep() {
   if (!sound) return;
   const tone = sound.createOscillator(), gain = sound.createGain(), t = sound.currentTime;
@@ -513,31 +666,9 @@ function beep() {
   tone.connect(gain).connect(sound.destination);
   tone.start(t); tone.stop(t+.46);
 }
-function persist() {
-  const {index,answer,left,timing,timerStart} = game;
-  game.save({index,review:answer,left,timing,timerStart});
-}
-function countdown(left) {
-  const end = Date.now()+left*1000;
-  game.left = left;
-  function tick() {
-    const seconds = Math.max(0,Math.ceil((end-Date.now())/1000));
-    if (!seconds) {
-      clearInterval(timer);
-      $('content').innerHTML = '<h1 role="status">Время вышло</h1>';
-      if (game.left > 0) beep();
-    }
-    if (seconds !== game.left || !$('clock').textContent) {
-      game.left = seconds;
-      text('clock',[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':'));
-      $('clock').classList.toggle('urgent',seconds<=5);
-      persist();
-    }
-  }
-  timer = setInterval(tick,100);
-  tick();
-}
-function scene(left) {
+let sounded;
+function renderQuestion() {
+  game={kind:live.kind,index:live.number-1,answer:live.review,items:live.items,timing:live.timing};
   clearInterval(timer);
   const {kind,index,answer,items} = game;
   const q = items[index];
@@ -568,7 +699,6 @@ function scene(left) {
     }
     text('solution',q.name);
     if (kind === 'film') text('why',q.explanation);
-    persist();
   } else {
     content.innerHTML = `<h1>${types[kind][2]}</h1><div id="clue"></div><div id="choices"></div>`;
     if (kind === 'film') {
@@ -594,46 +724,50 @@ function scene(left) {
       label.append(letter,value);
       $('choices').append(label);
     });
-    // Ноль означает, что время уже вышло. До запуска остаток не задан.
-    if (game.timerStart === 'manual' && left == null) {
-      game.left = null;
-      text('next','Запустить таймер');
-      $('next').onclick = () => {
-        $('next').onclick = next;
-        text('next',nextLabel + ' →');
-        countdown(quiz.durations[kind]);
-      };
-      persist();
-    } else countdown(left ?? quiz.durations[kind]);
   }
-  $('leave').onclick = menu;
-  $('prev').onclick = previous;
+  $('leave').onclick=()=>guard(leaveGame);
+  $('prev').onclick=()=>step('prev');
+  $('prev').disabled ||= live.phase!=='closed';
+  if(live.phase==='waiting') text('next','Запустить таймер');
+  if(live.phase==='paused') text('next','Продолжить');
+  if(live.phase==='open') timer=setInterval(updateClock,150);
+  updateClock();
   window.scrollTo(0,0);
 }
-function next() {
-  if (game.timing === 'question') {
-    if (game.answer && game.index + 1 === game.items.length) return game.finish();
-    if (game.answer) game.index++;
-    game.answer = !game.answer;
-  } else if (game.index + 1 < game.items.length) game.index++;
-  else if (game.answer) return game.finish();
-  else {
-    game.answer = true;
-    game.index = 0;
-  }
-  scene();
+function step(name) {
+  guard(async()=>{
+    await command(name);
+    if(live.done) {
+      menu();
+      assessment();
+    } else renderQuestion();
+  });
 }
-function previous() {
-  if (game.timing === 'question') {
-    if (!game.answer && !game.index) return;
-    if (!game.answer) game.index--;
-    game.answer = !game.answer;
-  } else if (game.index > 0) game.index--;
-  else if (game.answer) {
-    game.answer = false;
-    game.index = game.items.length - 1;
-  } else return;
-  scene();
+function next() {
+  if(live.phase==='open') {
+    const turn=live.turn;
+    return ask('Завершить досрочно?', 'Останутся только две секунды на доставку ответов.',{
+      'Закрыть приём':()=>{if(live.turn===turn && live.phase==='open') step('close')},
+      'Отмена':null
+    });
+  }
+  step(({waiting:'timer',paused:'resume'})[live.phase]??'next');
+}
+function updateClock() {
+  const left=Math.max(0,Math.ceil((live.deadline-live.now-performance.now()+received)/1000));
+  const grace=live.phase==='grace'||(live.phase==='open' && !left);
+  if(!live.review && !live.revisit && (grace||live.phase==='closed')) {
+    if(!$('content').querySelector('.expired')) {
+      $('content').innerHTML='<h1 class="expired">Время вышло</h1>';
+      if(grace && sounded!==live.turn) { beep(); sounded=live.turn; }
+    }
+    if(grace && !$('next').disabled) {
+      text('next','Принимаем ответы…');
+      $('next').disabled=true;
+    }
+  }
+  const clock=live.phase==='paused'?'Пауза':live.phase==='open'&&left?left+' с':'';
+  if($('clock').textContent!==clock) text('clock',clock);
 }
 document.addEventListener('keydown',e=>{
   if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || $('dialog').open || screen==='editor' || e.target.closest('dialog')) return;
@@ -641,8 +775,8 @@ document.addEventListener('keydown',e=>{
   if (!game) return;
   if (['ArrowRight','PageDown'].includes(e.key) || ([' ','Enter'].includes(e.key) && !e.target.closest('button'))) {
     e.preventDefault(); $('next').click();
-  } else if (['ArrowLeft','PageUp'].includes(e.key)) previous();
-  else if (e.key==='Escape') menu();
+  } else if (['ArrowLeft','PageUp'].includes(e.key)) $('prev').click();
+  else if (e.key==='Escape') guard(leaveGame);
 });
 async function load() {
   try {
@@ -658,6 +792,8 @@ async function load() {
   }
 }
 const resultPath = /^\/results(?:\/(\d{6}))?\/?$/.exec(location.pathname);
-if (!resultPath) load();
+const joinPath = /^\/join\/(\d{6})\/?$/.exec(location.pathname);
+if (joinPath) openCaptain(root,joinPath[1]);
+else if (!resultPath) load();
 else if (resultPath[1]) resultsPage(resultPath[1]);
 else enterCode();

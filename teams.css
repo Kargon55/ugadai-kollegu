@@ -1,0 +1,43 @@
+.team-tools,.team-page header,.grade-row,#names,.prizes {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.team-tools {margin-top:16px;position:relative;z-index:1}
+.team-page,.audience :is(.registration,.public-final) {width:min(94%,1200px);margin:auto;padding:20px 0 56px;color:var(--ink);overflow-wrap:anywhere}
+.team-page header {justify-content:space-between;border-bottom:1px dashed #92998e;padding-bottom:14px}
+.team-page .btn {color:var(--ink);border:1px solid #969a91;background:transparent}
+.team-page .btn.primary,#names span {background:var(--accent);border-color:transparent}
+.team-page .btn:hover {border-color:var(--ink)}
+.team-page h1,.registration h1 {font-size:clamp(34px,5vw,82px);letter-spacing:-.05em;line-height:1;margin:24px 0}
+.registration {display:grid;grid-template-columns:1fr minmax(240px,38%);gap:24px;align-items:center;margin-top:24px}
+.registration p {font-size:clamp(18px,2vw,32px);max-width:34ch;margin:12px 0}
+.registration .tag,.registration a {color:var(--ink);font:700 clamp(14px,1.4vw,24px) monospace}
+.qr svg {width:100%;height:auto;display:block}
+.roster {grid-column:1/-1;border-top:1px dashed #92998e;padding-top:16px}
+#names span {padding:8px 14px;border-radius:4px;font-weight:600}
+.standings table {width:100%;border-collapse:collapse;font-size:clamp(16px,1.45vw,26px);font-variant-numeric:tabular-nums}
+.standings :is(th,td) {text-align:center;padding:10px 6px;border-bottom:1px solid #c0c2ba}
+.standings :is(th,td):nth-child(2) {text-align:left}
+.standings td:last-child {font-weight:bold;background:#ffdd91}
+.standings h2,.grading h2 {margin-top:28px}
+.prizes {align-items:stretch;margin:12px 0 24px}
+.prizes div {flex:1 1 160px;background:#fffefa;padding:16px;border:1px dashed #92998e}
+.prizes p,.team-page p {margin:8px 0}
+.grade-row {border-top:1px solid #b4b8b0;padding:14px 0}
+.grade-row div {flex:1 1 200px}
+.grade-row small {display:block;margin-top:6px}
+.ungraded {font-weight:bold}
+:is(#scores,#rounds) details {border-top:1px dashed #92998e;margin-top:18px;padding:12px 0}
+:is(#scores,#rounds) summary {cursor:pointer;font-weight:bold}
+:is(#scores,#rounds) details img {width:76px;height:76px;object-fit:contain;vertical-align:middle;margin-right:12px}
+.connection-warning {position:fixed;inset:auto 0 0;background:#ffcd64;color:#151815;padding:12px;text-align:center;z-index:10}
+@media(max-width:720px) {
+  .registration {grid-template-columns:1fr;gap:14px}
+  .qr {width:min(100%,300px);margin:auto}
+  .team-tools .btn {font-size:14px;padding:8px}
+  .team-tools {gap:6px}
+  .standings thead {display:none}
+  .standings tr {display:grid;grid-template-columns:repeat(4,1fr);margin:12px 0;background:#fffefa}
+  .standings td:nth-child(2) {grid-column:span 2}
+  .standings td:last-child {grid-row:1;grid-column:4}
+  .standings td {padding:8px 2px;min-width:0}
+  .standings td::before {content:attr(data-label);font-size:12px;display:block}
+  .grade-row div {flex-basis:100%}
+}

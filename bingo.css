@@ -49,3 +49,21 @@ dialog.bingo-player[open] {
   .bingo-play .btn { font-size:13px; padding:8px 12px; }
   .bingo-play .bingo-board { height:clamp(260px,calc(100dvh - 220px),118vw); }
 }
+.bingo-play [data-status] { font-variant-numeric:tabular-nums; text-align:center; }
+.bingo-play [data-status]:empty { display:none; }
+.bingo-play .bingo-awards {
+  width:min(100%,1140px); max-height:16dvh; overflow:auto; overflow-wrap:anywhere;
+  padding:10px 14px; border-left:5px solid var(--accent); background:#fff4ce; color:#161b1a;
+}
+.bingo-play:has(> .bingo-awards:not([hidden])) .bingo-board { height:clamp(240px,calc(84dvh - 194px),900px); }
+.bingo-play dialog.bingo-player[open] { gap:2dvh; }
+.bingo-controls[data-confirm] { flex-wrap:wrap; text-align:center; }
+.bingo-controls[data-confirm] strong { flex-basis:100%; }
+.bingo-player:has([data-confirm]:not([hidden])) .bingo-dial { width:min(86vw,56dvh); }
+.bingo-player:has([data-confirm]:not([hidden])) .bingo-number { font-size:min(42vw,30dvh); }
+.bingo-player:has(.bingo-awards:not([hidden])) .bingo-dial { width:min(86vw,56dvh); }
+.bingo-player:has(.bingo-awards:not([hidden])) .bingo-number { font-size:min(42vw,30dvh); }
+@media (max-width:760px) {
+  .bingo-play footer [data-status] { order:-1; width:100%; }
+  .bingo-play:has(> .bingo-awards:not([hidden])) .bingo-board { height:clamp(220px,calc(84dvh - 250px),118vw); }
+}
