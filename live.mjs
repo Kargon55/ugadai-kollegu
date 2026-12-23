@@ -6,7 +6,6 @@ const awards = ['row','column','total'];
 const combinations = {
   row: Array.from({length:4}, (_,i)=>[3*i,3*i+1,3*i+2]),
   column: Array.from({length:3}, (_,i)=>[i,i+3,i+6,i+9]),
-  total: [Array.from({length:12}, (_,i)=>i)]
 };
 function check(ok, error, status=409) {
   if (!ok) throw Object.assign(new Error(error), {status});
@@ -48,14 +47,21 @@ function createRound(quiz,kind,teams) {
 
 function settleLoto(r,teams) {
   const song=r.order[r.number-1];
+  const scoring=!r.awards.total.length;
   for (const team of teams) {
     const card=r.cards[team.id], index=r.answers[r.number]?.[team.id];
-    if (Number.isInteger(index) && card.songs[index]===song) card.marked.push(index);
-  }
-  for(const key of awards) {
-    if(r.awards[key].length) continue;
-    r.awards[key]=teams.filter(t=>combinations[key].some(line=>
-      line.every(i=>r.cards[t.id].marked.includes(i)))).map(t=>t.name);
+    if (!Number.isInteger(index) || card.songs[index]!==song) continue;
+    card.marked.push(index);
+    if (!scoring) continue;
+    if (card.marked.length===card.songs.length) {
+      r.awards.total.push(team.name);
+      continue;
+    }
+    for (const [key,lines] of Object.entries(combinations)) {
+      if (lines.some(line=>line.includes(index) && line.every(i=>card.marked.includes(i)))) {
+        r.awards[key].push(team.name);
+      }
+    }
   }
 }
 function pause(r,now) {
@@ -144,7 +150,7 @@ function report(g,id) {
     const row={name:team.name,film:0,photo:0,product:0,bingo:0};
     for(const r of Object.values(g.rounds)) {
       if(r.kind==='bingo') {
-        for(const key of awards) if(r.awards[key].includes(team.name)) row.bingo+=points[key];
+        for(const key of awards) row.bingo+=points[key]*r.awards[key].filter(name=>name===team.name).length;
         continue;
       }
       for(let i=0;i<r.closed;i++) {
@@ -313,7 +319,7 @@ export function play(g,d,token,now) {
   const state={...base(g,now),name:t.name,pin:t.pin,value:r?.answers[r.number]?.[t.id]??null};
   if(g.published) return {...state,...report(g,t.id)};
   if(card) {
-    state.claimed=awards.filter(key=>r.awards[key].length);
+    state.claimed=r.awards.total.length ? awards : [];
     state.lotoDone=!!r.done;
     state.card=card.songs.map(id=>g.quiz.songs.find(s=>s.id===id).title);
     state.marked=card.marked;

@@ -1,5 +1,11 @@
 const lotoLabels = { row: 'Горизонталь', column: 'Вертикаль', total: 'Тотал' };
 
+function lotoWinners(names) {
+  const counts = new Map();
+  for (const name of names) counts.set(name, (counts.get(name) || 0) + 1);
+  return Array.from(counts, ([name,n]) => n > 1 ? name+' ×'+n : name).join(', ');
+}
+
 function lotoPrizes(claimed, done=false) {
   const prizes = document.createElement('div');
   prizes.className = 'cap-prizes';
@@ -10,7 +16,7 @@ function lotoPrizes(claimed, done=false) {
     const prize = document.createElement('div');
     if (taken || done) prize.className = 'cap-closed';
     const status = document.createElement('strong');
-    status.textContent = taken ? 'Разыграно' : done ? 'Без победы' : 'В игре';
+    status.textContent = taken || done ? 'Завершено' : 'В игре';
     prize.append(label,status);
     prizes.append(prize);
   }
@@ -104,7 +110,7 @@ window.openCaptain = function openCaptain(root, code) {
     add(view, 'h2', 'Караоке лото');
     for (const [key,label] of Object.entries(labels)) {
       const line = add(view, 'p', label + ' — ');
-      add(line, 'strong', data.awards[key].join(', ') || 'Нет победителей');
+      add(line, 'strong', lotoWinners(data.awards[key]) || 'Нет победителей');
     }
     if (data.review.length) add(view, 'h2', 'Ответы вашей команды');
     for (const item of data.review) {

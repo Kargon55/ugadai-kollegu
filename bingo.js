@@ -82,7 +82,7 @@ window.runBingo = function runBingo({ root, songs, defaultDuration, state, comma
     const winners = [];
     for (const [key, title] of Object.entries({row:'Горизонталь', column:'Вертикаль', total:'Тотал'})) {
       const names = state.awards?.[key];
-      if (names?.length) winners.push(title + ' — ' + names.join(', '));
+      if (names?.length) winners.push(title + ' — ' + lotoWinners(names));
     }
     const notice = winners.join('  ·  ');
     for (const el of awards) {

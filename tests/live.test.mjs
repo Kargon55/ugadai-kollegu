@@ -100,7 +100,7 @@ test('Десять команд получают общий порядок ва�
   assert.throws(() => submit(teams[0], 0, turn));
 });
 
-test('Лото раздаёт карточки 3×4, складывает награды за первые линии и делит тотал между 10 командами', () => {
+test('Лото раздаёт карточки 3×4, считает каждую линию до тотала и делит тотал между 10 командами', () => {
   const { start, teams, view, submit, command, tick, results } = game();
   const { songs, order } = start('bingo');
   const cards = teams.map(t => view(t).card);
@@ -117,18 +117,21 @@ test('Лото раздаёт карточки 3×4, складывает наг
     assert.equal(tick(1).phase, 'grace');
     assert.throws(() => command('play', { number: number + 1, duration: 2 }));
     assert.equal(view(teams[0]).marked.length, number - 1);
-    assert.deepEqual(view(teams[0]).claimed, Object.keys(expected).filter(key=>expected[key].length));
+    assert.deepEqual(view(teams[0]).claimed, expected.total.length ? ['row','column','total'] : []);
     const closed = tick(2000);
-    const winners = condition => teams.filter((_, i) => condition(cards[i])).map(t => t.name);
-    if (!expected.row.length) expected.row = winners(card =>
-      [0, 3, 6, 9].some(i => card.slice(i, i + 3).every(v => played.has(v))));
-    if (!expected.column.length) expected.column = winners(card =>
-      [0, 1, 2].some(i => card.filter((_, j) => j % 3 === i).every(v => played.has(v))));
     if (number === 12) expected.total = teams.map(t => t.name);
+    else {
+      for (const [i,card] of cards.entries()) {
+        const pos = card.indexOf(title);
+        const row = Math.floor(pos/3)*3;
+        if (card.slice(row,row+3).every(v=>played.has(v))) expected.row.push(teams[i].name);
+        if (card.filter((_,j)=>j%3===pos%3).every(v=>played.has(v))) expected.column.push(teams[i].name);
+      }
+    }
     assert.deepEqual(closed.awards, expected);
     for (const team of teams) {
       const state = view(team);
-      assert.deepEqual(state.claimed, Object.keys(expected).filter(key=>expected[key].length));
+      assert.deepEqual(state.claimed, expected.total.length ? ['row','column','total'] : []);
       assert.equal(state.awards, undefined);
       assert.equal(state.ranking, undefined);
     }
@@ -139,10 +142,41 @@ test('Лото раздаёт карточки 3×4, складывает наг
   assert.deepEqual(results().awards, expected);
   assert.equal(results().history.bingo[0].number,12);
   for (const t of results().ranking) {
-    assert.equal(t.bingo, 6 + (expected.row.includes(t.name) ? 4 : 0) + (expected.column.includes(t.name) ? 5 : 0));
+    assert.equal(t.bingo, 6 + 3*4 + 2*5);
   }
 });
 
+test('На песне тотала другим командам засчитываются обе линии, победителю только тотал', () => {
+  const {start, teams:[a,b], view, submit, command, tick} = game(2);
+  const {songs,order} = start('bingo');
+  const card = view(b).card;
+  for (const pos of [1,2,3,6,9,4,5,7,8,10,11,0]) {
+    const title = card[pos];
+    const number = order.indexOf(songs.find(s=>s.title===title).id)+1;
+    command('play',{number,duration:2});
+    submit(a,view(a).card.indexOf(title));
+    if ([1,2,3,6,9,0].includes(pos)) submit(b,pos);
+    tick(6000);
+  }
+  const end = command('finish');
+  assert.deepEqual(end.awards.total,[a.name]);
+  assert.deepEqual(end.ranking.map(t=>t.bingo),[3*4+2*5+6,4+5]);
+});
+
+test('Без тотала оплачиваются все линии до конца, без бонуса за максимум', () => {
+  const {start,teams:[a],view,submit,command,tick} = game(2);
+  const {songs,order} = start('bingo');
+  for (const [pos,title] of view(a).card.slice(0,11).entries()) {
+    const number = order.indexOf(songs.find(s=>s.title===title).id)+1;
+    command('play',{number,duration:2});
+    submit(a,pos);
+    tick(6000);
+  }
+  const end = command('finish');
+  assert.deepEqual(end.awards.total,[]);
+  assert.deepEqual(end.ranking.map(t=>t.bingo),[3*4+2*5,0]);
+  assert.deepEqual(start('bingo',{restart:true}).ranking.map(t=>t.bingo),[0,0]);
+});
 test('Пауза во время трека и после, снятие и ошибка отметки, запрет повторного зачёта', () => {
   const { start, teams: [a, b], view, submit, command, tick } = game(2);
   const { songs, order } = start('bingo');
