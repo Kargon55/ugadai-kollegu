@@ -73,6 +73,36 @@ test('Регистрация, ручной таймер, пропажа связ
   assert.equal(view(phone).review[0].ok, false);
 });
 
+test('После ранней публикации можно продолжить игру без потери ответов и баллов', () => {
+  const {start, teams, submit, command, tick, results, view} = game();
+  start('photo');
+  command('timer');
+  submit(teams[0],'Пётр Иванов');
+  command('close');
+  tick(2000);
+  command('next');
+  command('next');
+  command('grade',{kind:'photo',number:1,key:'петр иванов',ok:true});
+  assert.equal(command('publish').hasNextRound,true);
+  assert.throws(()=>start('product'));
+  assert.throws(()=>start('photo',{restart:true,continueGame:true}));
+  assert.throws(()=>start('film',{continueGame:true}));
+  assert.equal(results().ranking[0].total,2);
+  const second=start('product',{continueGame:true});
+  assert.equal(second.phase,'open');
+  assert.deepEqual(results(),{published:false});
+  assert.equal(view(teams[0]).ranking,undefined);
+  submit(teams[0],second.items[0].correct);
+  tick(5000);
+  command('next');
+  command('next');
+  start('bingo');
+  assert.equal(command('finish').hasNextRound,false);
+  command('publish');
+  assert.equal(results().ranking[0].total,5);
+  assert.equal(view(teams[0]).review[0].answer,'Пётр Иванов');
+});
+
 test('Десять команд получают общий порядок вариантов, сервер учитывает последнюю отправку', () => {
   const { start, teams, view, submit, tick, command, quiz } = game();
   const { items: [q], turn } = start('product');
