@@ -159,7 +159,7 @@ test('Десять команд получают общий порядок ва�
   assert.throws(() => submit(teams[0], 0, turn));
 });
 
-test('Лото раздаёт карточки 3×4, считает каждую линию до тотала и делит тотал между 10 командами', () => {
+test('Лото раздаёт карточки 3×4, считает линии и награждает 10 команд за полную карточку', () => {
   const { start, teams, view, submit, command, tick, results } = game();
   const { songs, order } = start('bingo');
   const cards = teams.map(t => view(t).card);
@@ -205,7 +205,7 @@ test('Лото раздаёт карточки 3×4, считает каждую
   }
 });
 
-test('На песне тотала другим командам засчитываются обе линии, победителю только тотал', () => {
+test('На последней песне победитель получает только бонус за полную карточку, остальные — баллы за линии', () => {
   const {start, teams:[a,b], view, submit, command, tick} = game(2);
   const {songs,order} = start('bingo');
   const card = view(b).card;
@@ -222,7 +222,7 @@ test('На песне тотала другим командам засчиты�
   assert.deepEqual(end.ranking.map(t=>t.bingo),[3*4+2*5+6,4+5]);
 });
 
-test('Без тотала оплачиваются все линии до конца, без бонуса за максимум', () => {
+test('Без полной карточки учитываются все линии до конца, без бонуса за максимум', () => {
   const {start,teams:[a],view,submit,command,tick} = game(2);
   const {songs,order} = start('bingo');
   for (const [pos,title] of view(a).card.slice(0,11).entries()) {

@@ -1,4 +1,4 @@
-const lotoLabels = { row: 'Горизонталь', column: 'Вертикаль', total: 'Тотал' };
+const lotoLabels = { row: 'Горизонталь', column: 'Вертикаль', total: 'Полная карточка' };
 
 function lotoWinners(names) {
   const counts = new Map();

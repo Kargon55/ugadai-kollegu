@@ -80,7 +80,7 @@ window.runBingo = function runBingo({ root, songs, defaultDuration, state, comma
     resume.disabled = back.disabled = find('[data-confirm-close]').disabled = pending;
     replay.disabled = number.disabled = pending || !played.includes(selected) || !confirmation.hidden;
     const winners = [];
-    for (const [key, title] of Object.entries({row:'Горизонталь', column:'Вертикаль', total:'Тотал'})) {
+    for (const [key, title] of Object.entries(lotoLabels)) {
       const names = state.awards?.[key];
       if (names?.length) winners.push(title + ' — ' + lotoWinners(names));
     }
