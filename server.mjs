@@ -16,7 +16,7 @@ const audioPath = url => join(dataDir, url + '.mp3');
 for (const dir of ['media', 'audio', 'sessions']) mkdirSync(join(dataDir, dir), { recursive: true });
 
 const assets = new Map([
-  ['/quiz.html', 'text/html'], ['/style.css', 'text/css'], ['/bingo.css', 'text/css'],
+  ['/quiz.html', 'text/html'], ['/style.css', 'text/css'], ['/bingo.css', 'text/css'], ['/snow.css', 'text/css'],
   ['/editor.css', 'text/css'], ['/app.js', 'text/javascript'], ['/editor.js', 'text/javascript'],
   ['/bingo.js', 'text/javascript'], ['/examples.json', 'application/json']
 ]);

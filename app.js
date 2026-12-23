@@ -243,7 +243,7 @@ async function showSession() {
   link.href = url;
   link.target = '_blank';
   link.rel = 'noopener';
-  link.textContent = url;
+  link.textContent = 'Открыть результаты ↗';
   $('message').append(document.createElement('br'),link);
 }
 
@@ -368,13 +368,49 @@ function resultsPage(code) {
   refresh();
 }
 
+let hall;
+function showHall() {
+  if (hall && !hall.closed) return hall.focus();
+  hall = window.open('', '_blank', 'popup,width=1280,height=720');
+  if (!hall) return alert('Разрешите всплывающие окна для показа в зале.');
+  const doc = hall.document;
+  doc.title = 'Угадай всё! · Экран для зрителей';
+  doc.documentElement.lang = 'ru';
+  document.querySelectorAll('link[rel=stylesheet]').forEach(link => doc.head.append(link.cloneNode()));
+  doc.body.className = 'audience';
+  doc.body.innerHTML = '<main id="root" inert></main>';
+  const view = doc.getElementById('root');
+  function paint() {
+    const source = root.querySelector('.stage,.bingo-play');
+    if (!source) {
+      view.innerHTML = '<div class="waiting">Угадай всё!</div>';
+      return;
+    }
+    // Удаляем управление и список песен до вставки в окно зрителей.
+    const copy = source.cloneNode(true);
+    copy.querySelectorAll('nav,button:not(.bingo-number,.bingo-board button),dialog:not(.bingo-player),.bingo-controls')
+      .forEach(el => el.remove());
+    view.replaceChildren(copy);
+  }
+  const observer = new MutationObserver(paint);
+  observer.observe(root, { subtree:true, childList:true, attributes:true, attributeFilter:['open','style','class'] });
+  hall.addEventListener('pagehide', () => {
+    observer.disconnect();
+    $('project')?.setAttribute('aria-pressed','false');
+  }, { once:true });
+  $('project').setAttribute('aria-pressed','true');
+  paint();
+}
+window.addEventListener('pagehide', () => hall?.close());
+
 function menu() {
   clearInterval(timer);
   screen = 'menu';
   game = null;
   root.innerHTML = `<section class="lobby">
-    <header class="bar"><div class="brand">${icon('snow')}Новогодний квиз СД ИТ</div>
+    <header class="bar"><div class="brand">${icon('snow')}<span class="company">Строительный двор <small>Департамент ИТ · Новогодний квиз</small></span></div>
       <div class="tools"><button class="btn" id="session">Сессия</button><button class="btn" id="settings">Настройки</button>
+      <button class="btn" id="project" aria-pressed="${!!hall && !hall.closed}" title="Открыть окно для зрителей">Зал</button>
       <button class="btn" id="full" aria-label="Полный экран" title="Полный экран (F)">⛶</button></div>
     </header>
     <div class="welcome"><div class="headline">${icon('star')}<h1>Угадай <em>всё!</em></h1>${icon('star')}</div>
@@ -384,10 +420,12 @@ function menu() {
         <span class="tag">Раунд 0${number(kind)}</span>
         <span class="art">${icon('star')}${icon(kind)}${icon('star')}</span>
         <strong>${name}</strong><span class="sub">${sub}</span>
-        <span class="bottom"><span>${recall(kind) ? 'Продолжить' : questions(kind).length ? 'Начать' : 'Настроить'}</span><b>↗</b></span>
+        <span class="bottom"><span>${recall(kind) ? 'Продолжить' : questions(kind).length ? 'Начать' : 'Настроить'}</span>
+        <b aria-hidden="true"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 15 15 3M3 3h12v12"/></svg></b></span>
       </button>`).join('')}</div>
     <footer><span>СД ИТ</span><span>F · Полный экран</span></footer></section>`;
   $('session').onclick = showSession;
+  $('project').onclick = showHall;
 
   $('settings').onclick = () => edit();
   $('full').onclick = fullscreen;
