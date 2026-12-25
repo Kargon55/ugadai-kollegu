@@ -18,6 +18,7 @@ const audioPath = url => join(dataDir, url + '.mp3');
 for (const dir of ['media', 'audio', 'sessions']) mkdirSync(join(dataDir, dir), { recursive: true });
 
 const assets = new Map([
+  ['/colleagues.html', 'text/html'],
   ['/captain.js','text/javascript'], ['/captain.css','text/css'], ['/teams.css','text/css'], ['/qr.js','text/javascript'],
   ['/quiz.html', 'text/html'], ['/style.css', 'text/css'], ['/bingo.css', 'text/css'], ['/snow.css', 'text/css'],
   ['/editor.css', 'text/css'], ['/app.js', 'text/javascript'], ['/editor.js', 'text/javascript'],
@@ -204,7 +205,15 @@ const server = createServer(async (req, res) => {
       return fail(405, 'Метод не поддерживается.');
     }
     if (method === 'GET') {
-      const asset = url === '/' || url === '/index.html' || /^\/(?:results|join\/\d{6}|results\/\d{6})\/?$/.test(url) ? '/quiz.html' : url;
+      if (url === '/api/colleagues') {
+        const photos = snapshot().rounds
+          .filter(q => q.kind === 'photo' && q.name?.trim() && q.questionImage && q.answerImage)
+          .map(({ name, questionImage, answerImage }) => ({ name, questionImage, answerImage }));
+        return send(200, photos);
+      }
+      let asset = url;
+      if (/^\/colleagues\/?$/.test(url)) asset = '/colleagues.html';
+      else if (url === '/' || url === '/index.html' || /^\/(?:results|join\/\d{6}|results\/\d{6})\/?$/.test(url)) asset = '/quiz.html';
       if (assets.has(asset) && existsSync(join(root, asset))) {
         return send(200, readFileSync(join(root, asset)), assets.get(asset) + '; charset=utf-8');
       }

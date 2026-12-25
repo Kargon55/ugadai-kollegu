@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 async function start(t, old) {
   const root = mkdtempSync(join(tmpdir(), 'quiz-test-'));
   const dir = join(root, 'storage');
-  for (const file of ['server.mjs','quiz-settings.mjs','live.mjs']) copyFileSync(new URL('../'+file, import.meta.url), join(root,file));
+  for (const file of ['server.mjs','quiz-settings.mjs','live.mjs','colleagues.html']) copyFileSync(new URL('../'+file, import.meta.url), join(root,file));
   writeFileSync(join(root, 'quiz.html'), '<p>Quiz</p>');
   copyFileSync(new URL('../examples.json', import.meta.url), join(root, 'examples.json'));
   const child = spawn(process.execPath, ['server.mjs'], { cwd: root,
@@ -30,8 +30,40 @@ async function start(t, old) {
     method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
   });
   const upload = (path, type, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': type }, body });
-  return { base, file, get, quiz, put, upload };
+  return { base, dir, file, get, quiz, put, upload };
 }
+
+test('Угадай коллегу без сессии отдаёт только готовые фотопары и не принимает изменения', async t => {
+  const { base, dir, get, quiz, put, upload } = await start(t);
+  for (const path of ['/colleagues', '/colleagues/']) {
+    const page = await (await get(path)).text();
+    assert.match(page, /Угадай коллегу/);
+    assert.doesNotMatch(page, /app\.js|editor\.js|\/api\/sessions/);
+  }
+  const photos = async () => (await get('/api/colleagues')).json();
+  assert.deepEqual(await photos(), []);
+  const data = await quiz();
+  const jpeg = Buffer.from([255, 216, 255, 217]);
+  const image = async () => (await (await upload('/api/images', 'image/jpeg', jpeg)).json()).url;
+  const first = { name: 'Анна', questionImage: await image(), answerImage: await image() };
+  const second = { name: 'Илья', questionImage: await image(), answerImage: await image() };
+  data.rounds.push(
+    { id:'a', kind:'photo', ...first, prompt:'Черновик' },
+    { id:'b', kind:'photo', ...first, name:'  ' },
+    { id:'c', kind:'photo', ...first, answerImage:'' },
+    { id:'d', kind:'photo', ...first, questionImage:'' },
+    { id:'e', kind:'photo', ...second }
+  );
+  assert.equal((await put(data)).status, 200);
+  const saved = await quiz();
+  assert.deepEqual(await photos(), [first, second]);
+  for (const method of ['POST', 'PUT', 'DELETE']) {
+    const res = await fetch(base + '/api/colleagues', { method, headers:{'Content-Type':'application/json'}, body:'{}' });
+    assert.equal(res.status, 404);
+  }
+  assert.deepEqual(await quiz(), saved);
+  assert.deepEqual(readdirSync(join(dir, 'sessions')), []);
+});
 
 test('legacy photos, examples, drafts and concurrent saves', async t => {
   const old = { revision: 3, updatedAt: null, rounds: [{ id: 'photo1', name: 'А' }] };
