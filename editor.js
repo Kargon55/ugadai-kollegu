@@ -365,6 +365,13 @@ window.openEditor = function openEditor({ root, quiz, save, exit, upload, tab = 
         changed();
         render();
       }));
+      if (tab === 'photo') {
+        const link = element('a', 'btn', 'Играть без сессии ↗');
+        link.href = '/colleagues';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        tools.append(link);
+      }
     }
     list.replaceChildren();
     if (!items.length) list.append(element('p', '', music ? 'Добавьте песни в формате MP3, до 25 МБ каждая.' : 'Добавьте первый вопрос.'));
