@@ -14,19 +14,22 @@
     h1 { margin:0; text-align:center; font-size:clamp(26px,min(5vw,7vh),78px); letter-spacing:-.04em; overflow-wrap:anywhere; max-width:100% }
     #photos { display:flex; justify-content:center; align-items:center; gap:2vw; width:100% }
     figure { margin:0; min-width:0; text-align:center }
-    figure img { display:block; max-width:100%; max-height:58dvh; margin:auto; border:6px solid white; box-shadow:0 1px 5px #161b1a26 }
+    figure img { display:block; max-width:100%; max-height:52dvh; margin:auto; border:6px solid white; box-shadow:0 1px 5px #161b1a26 }
+    #guess { width:min(100%,460px); padding:12px 14px; background:#fffefa; border:1px solid #777b72; border-radius:5px; font-size:18px }
+    #reply { margin:0; font-size:clamp(17px,2vw,30px); text-align:center; overflow-wrap:anywhere; max-width:100% }
+    #reply b { background:#ffdf97; white-space:pre-wrap }
     figcaption { margin-top:10px; color:var(--dim) }
     #photos.pair { display:grid; grid-template-columns:2fr 3fr }
     @media (max-aspect-ratio: 4/5) {
       #photos.pair { grid-template-columns:100%; gap:14px }
-      .pair figure:first-child img { max-height:18dvh }
-      .pair figure:last-child img { max-height:33dvh }
+      .pair figure:first-child img { max-height:16dvh }
+      .pair figure:last-child img { max-height:31dvh }
       figcaption { font-size:14px; margin-top:4px }
     }
     @media (max-height:680px) {
       header, .stage nav, article { padding-block:6px }
       article { gap:6px }
-      figure img { max-height:min(58dvh, 100dvh - 200px) }
+      figure img { max-height:min(52dvh, 100dvh - 230px) }
       figcaption { margin-top:4px; font-size:14px }
     }
   </style>
@@ -36,7 +39,9 @@
     <header><strong>Угадай коллегу</strong><span id="count" hidden></span></header>
     <article aria-live="polite">
       <h1>Загружаем фотографии…</h1>
+      <p id="reply" hidden>Ваш ответ — <b></b></p>
       <div id="photos" hidden></div>
+      <input id="guess" aria-label="Ваш ответ" placeholder="Ваш ответ" autocomplete="off" enterkeyhint="next" hidden>
       <button class="btn" id="retry" hidden>Обновить</button>
     </article>
     <nav hidden>
@@ -48,6 +53,8 @@
     const title = document.querySelector('h1');
     const count = document.getElementById('count');
     const photos = document.getElementById('photos');
+    const guess = document.getElementById('guess');
+    const reply = document.getElementById('reply');
     const prev = document.getElementById('prev');
     const next = document.getElementById('next');
     const retry = document.getElementById('retry');
@@ -76,6 +83,8 @@
         return;
       }
       let step = 0;
+      const guesses = Array(size).fill('');
+      guess.oninput = () => { guesses[step] = guess.value; };
       function show() {
         const answer = step >= size;
         const index = step % size;
@@ -83,6 +92,10 @@
         const last = index === size - 1;
         count.textContent = (answer ? 'Ответ ' : 'Вопрос ') + (index + 1) + ' / ' + size;
         title.textContent = answer ? item.name : 'Кто это?';
+        guess.hidden = answer;
+        guess.value = answer ? '' : guesses[index];
+        reply.hidden = !answer;
+        reply.querySelector('b').textContent = answer ? guesses[index].trim() || 'Нет ответа' : '';
         photos.classList.toggle('pair', answer);
         photos.replaceChildren(picture(item.questionImage, 'Фрагмент', answer));
         if (answer) photos.append(picture(item.answerImage, 'Полное фото', true));
@@ -91,9 +104,17 @@
           : (last ? 'Показать ответы →' : 'Дальше →');
       }
       prev.onclick = () => { step--; show(); };
-      next.onclick = () => { step = (step + 1) % (size * 2); show(); };
+      next.onclick = () => {
+        step = (step + 1) % (size * 2);
+        if (!step) guesses.fill('');
+        show();
+      };
       document.addEventListener('keydown', event => {
-        if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.target === guess) {
+          if (event.key === 'Enter') next.click();
+          return;
+        }
         if (event.key === 'ArrowRight') next.click();
         if (event.key === 'ArrowLeft') prev.click();
       });
