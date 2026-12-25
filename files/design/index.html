@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Угадай всё! · Выбор оформления</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:6vh 4vw;max-width:1680px;background:#f5f3ed;color:#171714;font:17px/1.45 Arial,sans-serif}
+header{font-weight:bold;border-bottom:2px solid;padding-bottom:16px}
+h1{font-size:clamp(46px,7vw,108px);line-height:1;letter-spacing:-.055em;margin:.6em 0}
+main{display:grid;grid-template-columns:repeat(3,1fr);gap:2vw}
+a{display:block;color:inherit;text-decoration:none}
+a:is(:focus-visible,:hover) img{outline:4px solid #d17a00;outline-offset:3px}
+img{display:block;width:100%;border:1px solid #bbb6a8}
+h2{font-size:clamp(23px,2.2vw,40px);letter-spacing:-.04em;margin:.6em 0 0}
+p{margin:.35em 0 1.4em}
+footer{margin-top:4vh;padding-top:20px;border-top:1px solid #aaa598;max-width:76ch}
+@media(max-width:850px){main{grid-template-columns:1fr}body{padding:24px 5vw}}
+</style>
+<header>Строительный двор · Департамент ИТ</header>
+<h1>Угадай всё!</h1>
+<main>
+<a href="out/snow.html"><img src="snow.png" alt="Светлое меню с четырьмя марками"><h2>Снежная почта ↗</h2><p>Светлый фон, марки и штемпель. Все раунды видны сразу.</p></a>
+<a href="out/night.html"><img src="night.png" alt="Тёмная сцена с выбором раундов в списке"><h2>Ночной эфир ↗</h2><p>Тёмное табло с крупными строками для быстрого выбора раунда.</p></a>
+<a href="out/peak.html"><img src="peak.png" alt="Канатная дорога с заказом над четырьмя колонками"><h2>На склоне ↗</h2><p>Зимняя панорама и четыре пронумерованных раунда.</p></a>
+</main>
+<footer>Выберите оформление и нажмите «Зал», чтобы открыть отдельное окно для зрителей. Затем запустите раунд. В бинго есть звук.
+<p>Всё работает локально. У каждого макета свои демосессии, а настройки на сервере останутся прежними.</p></footer>
+</html>
