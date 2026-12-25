@@ -77,7 +77,7 @@ button,input,select,textarea{font-family:inherit}
 
 .audience .bingo-player[open]{inset:0;z-index:2}
 .audience .bingo-play header,.audience .bingo-play footer{justify-content:center}
-.audience .stage #fragment{width:100%;height:64dvh;max-height:64dvh}
+.audience .stage #fragment{width:auto;max-height:64dvh}
 .audience #portrait{max-height:72dvh}
 .audience .stage #content:has(.ticket)>h1{display:none}
 .audience .stage #content .ticket{font-size:clamp(23px,min(2.1vw,3.65vh),38px);line-height:1.27;padding:1em}
