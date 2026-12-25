@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Угадай всё! — Командный квиз СД ИТ</title>
+  <meta name="description" content="Четыре раунда для команд с телефонами. Угадайте фильм, коллегу и ИТ-продукт, а затем сыграйте в караоке-лото.">
+  <link rel="icon" href="favicon.svg">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f6f4eb; color: #161b1a; font: 17px/1.5 Arial, sans-serif }
+    body::before { content: ""; display: block; height: 7px; background: repeating-linear-gradient(125deg, #161b1a 0 14px, transparent 14px 21px, #f7a707 21px 35px, transparent 35px 42px) }
+    main { width: min(90%, 1220px); margin: auto }
+    header, footer, nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px }
+    header, footer { padding: 20px 0; font-size: 15px }
+    header { border-bottom: 1px solid; font-weight: bold }
+    header img { vertical-align: middle; margin-right: 9px; transform: rotate(-7deg) }
+    a { color: inherit; text-underline-offset: 4px }
+    a:hover { text-decoration-thickness: 3px }
+    section { display: grid; grid-template-columns: 4fr 5fr; gap: 5%; align-items: center; padding: clamp(36px, 6vw, 84px) 0 }
+    h1 { font: 900 clamp(36px, 6vw, 82px)/1.1 "Arial Black", Arial, sans-serif; letter-spacing: -.045em; margin: 0 }
+    span { background: linear-gradient(transparent 71%, #f7a707 71%) }
+    p { margin: 24px 0; max-width: 44ch; font-size: clamp(18px, 1.5vw, 21px) }
+    nav { justify-content: start }
+    nav a { padding: 11px 17px; font-size: 16px; font-weight: bold; text-decoration: none; border: 1px solid; border-radius: 5px }
+    nav a:first-child { background: #f7a707; border-color: #f7a707 }
+    nav a:hover { background: #161b1a; color: white }
+    figure { margin: 0; min-width: 0 }
+    figure img { display: block; width: 100%; height: auto; border: 1px solid #93978f; box-shadow: 6px 6px #161b1a }
+    figcaption { margin-top: 15px; text-align: center; text-wrap: balance; font-size: 14px }
+    ol { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; padding: 0; margin: 0 }
+    li { border-top: 7px solid #f7a707; padding: 18px 0 }
+    li:nth-child(2) { border-color: #6bc6bc }
+    li:nth-child(3) { border-color: #ff8c6c }
+    li:nth-child(4) { border-color: #95b9f2 }
+    strong { display: block; font-size: 21px; letter-spacing: -.035em; margin-bottom: 6px }
+    footer { margin-top: 22px; border-top: 1px dashed }
+    @media (max-width: 940px) {
+      section { grid-template-columns: 1fr; gap: 32px }
+      h1 { font-size: min(12vw, 76px) }
+      ol { grid-template-columns: 1fr 1fr; gap: 16px }
+    }
+    @media (max-width: 560px) {
+      ol { grid-template-columns: 1fr; gap: 4px }
+      nav a { flex: auto; text-align: center }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div><img src="favicon.svg" width="32" height="32" alt="">СД ИТ · Новогодний квиз</div>
+      <a href="https://github.com/Kargon55/ugadai-vse">Код на GitHub</a>
+    </header>
+    <section aria-labelledby="title">
+      <div>
+        <h1 id="title">Угадай <span>всё!</span></h1>
+        <p>Четыре раунда, один общий экран и один телефон на команду. Ведущий выбирает раунд, а капитаны подключаются по QR‑коду и отправляют ответы.</p>
+        <nav aria-label="Инструкции">
+          <a href="https://github.com/Kargon55/ugadai-vse/blob/main/files/teams.md">Как провести игру</a>
+          <a href="https://github.com/Kargon55/ugadai-vse/blob/main/files/launch.md">Как запустить сервер</a>
+        </nav>
+      </div>
+      <figure>
+        <a href="files/menu.png"><img src="files/menu.png" width="1320" height="720" alt="Увеличить снимок меню ведущего с четырьмя раундами"></a>
+        <figcaption>Меню ведущего · Для игры нужен сервер на Node.js&nbsp;24</figcaption>
+      </figure>
+    </section>
+    <ol aria-label="Раунды">
+      <li><strong>Угадай фильм</strong>Прочитайте задачу из Jira и угадайте, сюжет какого фильма в ней спрятан.</li>
+      <li><strong>Угадай коллегу</strong>Рассмотрите фрагмент фотографии и назовите коллегу до показа полного снимка.</li>
+      <li><strong>Угадай продукт</strong>Прочитайте отзыв пользователя и определите, о каком ИТ-продукте он пишет.</li>
+      <li><strong>Караоке лото</strong>Узнавайте песни на слух и отмечайте их на карточке 3 × 4. Собирайте ряды, столбцы и полную карточку.</li>
+    </ol>
+    <footer>
+      <div>Запуск из папки проекта · <code>node server.mjs</code></div>
+      <a href="legacy/ugadai-kollegu.html">Архив · «Угадай коллегу» без сервера</a>
+    </footer>
+  </main>
+</body>
+</html>
