@@ -323,6 +323,15 @@ function showHall() {
   doc.body.innerHTML = '<main id="root" inert></main>';
   doc.body.prepend(document.querySelector('body > svg').cloneNode(true));
   const view = doc.getElementById('root');
+  function fitFragment() {
+    const img = view.querySelector('#fragment');
+    if (!img?.naturalWidth || !img.naturalHeight) return;
+    const target = Math.min(320, hall.innerHeight * 0.38, hall.innerWidth * 0.45);
+    const scale = Math.min(2.5, Math.max(1, target / Math.sqrt(img.naturalWidth * img.naturalHeight)));
+    img.style.width = img.naturalWidth * scale + 'px';
+  }
+  view.addEventListener('load', fitFragment, true);
+  hall.addEventListener('resize', fitFragment);
   function paint() {
     const source = root.querySelector('.stage,.bingo-play,.registration,.public-final');
     if (!source) {
